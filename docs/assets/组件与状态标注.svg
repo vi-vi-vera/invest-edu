@@ -1,0 +1,186 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="2200" viewBox="0 0 1200 2200" font-family="PingFang SC, Microsoft YaHei, sans-serif">
+  <defs>
+    <linearGradient id="topbarGradient" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#1E6F8C"/>
+      <stop offset="100%" stop-color="#2FA6A0"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="2200" fill="#F5F8FA"/>
+  <text x="48" y="60" font-size="32" font-weight="600" fill="#16232E">组件与状态标注</text>
+  <text x="48" y="90" font-size="16" fill="#5A6B78">投资理财教程平台 · 静态设计标注页 · 精确文字与标注以本页为准</text>
+  <line x1="48" y1="110" x2="1152" y2="110" stroke="#D6E3E9" stroke-width="1"/>
+
+  <text x="48" y="150" font-size="18" font-weight="500" fill="#123B5D">1 · 配色与语义色</text>
+  <g font-size="13" fill="#5A6B78">
+    <rect x="48" y="168" width="160" height="64" rx="10" fill="#123B5D"/><text x="60" y="196" fill="#FFFFFF">#123B5D</text><text x="60" y="216" fill="#EAF2F5">标题文字 / 强调</text>
+    <rect x="224" y="168" width="160" height="64" rx="10" fill="#1E6F8C"/><text x="236" y="196" fill="#FFFFFF">#1E6F8C</text><text x="236" y="216" fill="#EAF2F5">渐变起点 / 强调</text>
+    <rect x="400" y="168" width="160" height="64" rx="10" fill="#2FA6A0"/><text x="412" y="196" fill="#FFFFFF">#2FA6A0</text><text x="412" y="216" fill="#EAF2F5">渐变终点 / 背景 / 完成</text>
+    <rect x="576" y="168" width="160" height="64" rx="10" fill="#E9A23B"/><text x="588" y="196" fill="#16232E">#E9A23B</text><text x="588" y="216" fill="#16232E">进度提示</text>
+    <rect x="752" y="168" width="160" height="64" rx="10" fill="#1F8A70"/><text x="764" y="196" fill="#FFFFFF">#1F8A70</text><text x="764" y="216" fill="#EAF2F5">正常 / 成功</text>
+    <rect x="928" y="168" width="160" height="64" rx="10" fill="#C0483C"/><text x="940" y="196" fill="#FFFFFF">#C0483C</text><text x="940" y="216" fill="#EAF2F5">失败 / 拒答</text>
+  </g>
+  <g font-size="13" fill="#16232E">
+    <rect x="48" y="244" width="160" height="56" rx="10" fill="#FFFFFF" stroke="#D6E3E9"/><text x="60" y="268">#FFFFFF 卡片</text><text x="60" y="288" fill="#5A6B78">默认底</text>
+    <rect x="224" y="244" width="160" height="56" rx="10" fill="#EAF2F5" stroke="#D6E3E9"/><text x="236" y="268">#EAF2F5 区块</text><text x="236" y="288" fill="#5A6B78">次级底</text>
+    <rect x="400" y="244" width="160" height="56" rx="10" fill="#F5F8FA" stroke="#D6E3E9"/><text x="412" y="268">#F5F8FA 页面</text><text x="412" y="288" fill="#5A6B78">全局底</text>
+    <rect x="576" y="244" width="160" height="56" rx="10" fill="#D98A24"/><text x="588" y="268" fill="#FFFFFF">#D98A24 警示</text><text x="588" y="288" fill="#FFFFFF">缺失 / 重试</text>
+  </g>
+  <text x="48" y="322" font-size="13" fill="#5A6B78">顶部栏渐变：中蓝 #1E6F8C → 青绿 #2FA6A0，与背景连成同一色系；深蓝仅作标题文字与强调。</text>
+
+  <text x="48" y="344" font-size="18" font-weight="500" fill="#123B5D">2 · 字体字阶与间距</text>
+  <rect x="48" y="360" width="1104" height="150" rx="12" fill="#FFFFFF" stroke="#D6E3E9"/>
+  <text x="72" y="404" font-size="32" font-weight="600" fill="#16232E">标题 32 / 600 · 学习路径</text>
+  <text x="72" y="444" font-size="18" font-weight="500" fill="#16232E">副标题 18 / 500 · 当前阶段说明</text>
+  <text x="72" y="478" font-size="16" font-weight="400" fill="#5A6B78">正文 16 / 400 · 一步一屏内容、口径说明与状态文字</text>
+  <text x="72" y="500" font-size="13" fill="#5A6B78">间距 8 / 16 / 24 / 32 · 圆角 10–12 · 细边框 1 · 卡片轻阴影</text>
+
+  <text x="48" y="554" font-size="18" font-weight="500" fill="#123B5D">3 · 全局框架组件（对应 8.1）</text>
+  <rect x="48" y="570" width="1104" height="180" rx="12" fill="#FFFFFF" stroke="#D6E3E9"/>
+  <rect x="48" y="570" width="1104" height="48" rx="12" fill="url(#topbarGradient)"/>
+  <text x="72" y="600" font-size="16" font-weight="500" fill="#FFFFFF">理财入门台</text>
+  <text x="960" y="600" font-size="14" fill="#EAF2F5">数据更新：YYYY-MM-DD</text>
+  <rect x="48" y="618" width="1104" height="40" fill="#EAF2F5"/>
+  <text x="72" y="644" font-size="15" fill="#1E6F8C">首页　课程　数据　我的与复盘（四项导航）</text>
+  <rect x="72" y="678" width="1056" height="44" rx="8" fill="#F5F8FA" stroke="#D6E3E9"/>
+  <text x="88" y="706" font-size="14" fill="#5A6B78">页面主体区（卡片式分层，一步一屏，充足留白）</text>
+  <circle cx="1080" cy="700" r="18" fill="#2FA6A0"/>
+  <text x="1068" y="705" font-size="14" fill="#FFFFFF">助</text>
+  <text x="960" y="728" font-size="11" fill="#5A6B78">悬浮入口（右下角，可拖拽，不随内容滚动）</text>
+  <text x="72" y="740" font-size="13" fill="#5A6B78">来源与口径：本页展开可见 ｜ 内容性质：AI 生成 / 教程内容 ｜ 本站为个人学习原型，内容不构成投资建议</text>
+
+  <text x="48" y="794" font-size="18" font-weight="500" fill="#123B5D">4 · 关键组件示意（对应 F1–F12、8.2–8.6）</text>
+  <rect x="48" y="810" width="536" height="150" rx="12" fill="#FFFFFF" stroke="#D6E3E9"/>
+  <text x="68" y="838" font-size="15" font-weight="500" fill="#16232E">学习路径进度（F1 / 8.2）</text>
+  <circle cx="90" cy="874" r="12" fill="#2FA6A0"/><circle cx="186" cy="874" r="12" fill="#E9A23B"/><circle cx="282" cy="874" r="12" fill="#D6E3E9"/><circle cx="378" cy="874" r="12" fill="#D6E3E9"/><circle cx="474" cy="874" r="12" fill="#D6E3E9"/>
+  <line x1="102" y1="874" x2="462" y2="874" stroke="#D6E3E9" stroke-width="3"/>
+  <text x="68" y="916" font-size="13" fill="#5A6B78">认知 ✓　规则 进行中　模拟 / 小额实盘 / 纪律 未开始</text>
+  <text x="68" y="942" font-size="13" fill="#5A6B78">断点续学卡：课程名 / 当前步骤 / 完成进度</text>
+
+  <rect x="600" y="810" width="552" height="150" rx="12" fill="#FFFFFF" stroke="#D6E3E9"/>
+  <text x="620" y="838" font-size="15" font-weight="500" fill="#16232E">指标卡与口径展开（F3 / 8.4）</text>
+  <rect x="620" y="852" width="240" height="84" rx="10" fill="#EAF2F5" stroke="#D6E3E9"/>
+  <text x="636" y="878" font-size="14" fill="#16232E">指标名称（示意）</text>
+  <text x="636" y="904" font-size="20" font-weight="600" fill="#123B5D">— —</text>
+  <text x="636" y="926" font-size="12" fill="#1E6F8C">［展开口径］来源 / 时间 / 复权口径</text>
+  <text x="884" y="878" font-size="14" fill="#5A6B78">唤起助教：这数什么意思</text>
+  <text x="884" y="904" font-size="14" fill="#5A6B78">加入自选池</text>
+  <text x="884" y="930" font-size="12" fill="#C0483C">缺失日显示「暂无数据」</text>
+
+  <rect x="48" y="976" width="1104" height="132" rx="12" fill="#FFFFFF" stroke="#D6E3E9"/>
+  <text x="68" y="1004" font-size="15" font-weight="500" fill="#16232E">悬浮对话浮层（F4 / F5 / 8.5，由右下角悬浮入口唤起）</text>
+  <rect x="68" y="1018" width="1000" height="26" rx="8" fill="url(#topbarGradient)"/>
+  <text x="84" y="1036" font-size="12" fill="#FFFFFF">投教助教 ｜ [AI 生成] 标识常驻 ｜ [关闭]</text>
+  <rect x="84" y="1050" width="420" height="24" rx="8" fill="#EAF2F5"/><text x="96" y="1066" font-size="12" fill="#16232E">我：这个指标适合所有行业吗？</text>
+  <rect x="84" y="1078" width="968" height="20" rx="8" fill="#F5F8FA" stroke="#D6E3E9"/>
+  <text x="96" y="1092" font-size="11" fill="#16232E">［方法论讲解］适用条件、局限、引用出处 ｜ 本回答由 AI 生成，不构成投资建议</text>
+  <text x="84" y="1104" font-size="11" fill="#1E6F8C">输入消息，Enter 发送，Shift+Enter 换行 ｜ 回答自动进入留痕</text>
+
+  <text x="48" y="1150" font-size="18" font-weight="500" fill="#123B5D">5 · 六类交互状态示意（对应技术文档 5.4、产品文档 6.7）</text>
+  <g font-size="13">
+    <rect x="48" y="1166" width="352" height="84" rx="10" fill="#FFFFFF" stroke="#1F8A70" stroke-width="2"/>
+    <text x="64" y="1192" font-size="14" font-weight="500" fill="#1F8A70">数据正常</text>
+    <text x="64" y="1216" fill="#16232E">数值 + 来源 / 采集时间 / 口径，可展开</text>
+    <text x="64" y="1238" fill="#5A6B78">文字与颜色同时表达</text>
+
+    <rect x="424" y="1166" width="352" height="84" rx="10" fill="#FFFFFF" stroke="#D98A24" stroke-width="2"/>
+    <text x="440" y="1192" font-size="14" font-weight="500" fill="#D98A24">数据缺失</text>
+    <text x="440" y="1216" fill="#16232E">「暂无数据」+ 缺失日期与原因</text>
+    <text x="440" y="1238" fill="#5A6B78">不补估算值</text>
+
+    <rect x="800" y="1166" width="352" height="84" rx="10" fill="#FFFFFF" stroke="#C0483C" stroke-width="2"/>
+    <text x="816" y="1192" font-size="14" font-weight="500" fill="#C0483C">采集失败</text>
+    <text x="816" y="1216" fill="#16232E">来源 + 失败状态 + 重试入口</text>
+    <text x="816" y="1238" fill="#5A6B78">不显示伪造数值</text>
+
+    <rect x="48" y="1266" width="352" height="84" rx="10" fill="#FFFFFF" stroke="#1E6F8C" stroke-width="2"/>
+    <text x="64" y="1292" font-size="14" font-weight="500" fill="#1E6F8C">禁止类提问</text>
+    <text x="64" y="1316" fill="#16232E">拒答模板 + 方法论内容</text>
+    <text x="64" y="1338" fill="#5A6B78">指向课程或数据页</text>
+
+    <rect x="424" y="1266" width="352" height="84" rx="10" fill="#FFFFFF" stroke="#D6E3E9" stroke-width="2"/>
+    <text x="440" y="1292" font-size="14" font-weight="500" fill="#5A6B78">实验开关关闭（默认）</text>
+    <text x="440" y="1316" fill="#16232E">界面无入口、无提示</text>
+    <text x="440" y="1338" fill="#5A6B78">8.1–8.6 无线框入口</text>
+
+    <rect x="800" y="1266" width="352" height="84" rx="10" fill="#FFF7E8" stroke="#E9A23B" stroke-width="2"/>
+    <text x="816" y="1292" font-size="14" font-weight="500" fill="#D98A24">实验开关开启（8.7）</text>
+    <text x="816" y="1316" fill="#16232E">全屏实验标注 + 免责</text>
+    <text x="816" y="1338" fill="#5A6B78">AI 生成标识 + 独立通道 + 留痕</text>
+  </g>
+
+  <text x="48" y="1404" font-size="18" font-weight="500" fill="#123B5D">6 · 全局固定元素</text>
+  <rect x="48" y="1420" width="1104" height="72" rx="12" fill="#FFFFFF" stroke="#D6E3E9"/>
+  <text x="68" y="1450" font-size="14" fill="#16232E">免责条 ｜ 页面级「AI 生成」标识 ｜ 数据更新时间 ｜ 来源与口径标注 ｜ 悬浮入口按钮</text>
+  <text x="68" y="1476" font-size="13" fill="#5A6B78">任何数字必须可回溯；任何 AI 输出必须可识别为 AI 生成；默认状态下看不到实验区。</text>
+
+  <text x="48" y="1530" font-size="18" font-weight="500" fill="#123B5D">7 · 双端框架示意（对应 UI 文档第 8 章）</text>
+  <text x="48" y="1556" font-size="14" fill="#5A6B78">Web 端宽屏（≥1024px）</text>
+  <rect x="48" y="1568" width="740" height="236" rx="12" fill="#FFFFFF" stroke="#D6E3E9"/>
+  <rect x="48" y="1568" width="740" height="36" rx="12" fill="url(#topbarGradient)"/>
+  <text x="64" y="1592" font-size="13" fill="#FFFFFF">理财入门台</text>
+  <text x="640" y="1592" font-size="12" fill="#EAF2F5">数据更新时间</text>
+  <rect x="48" y="1604" width="740" height="28" fill="#EAF2F5"/>
+  <text x="64" y="1624" font-size="12" fill="#1E6F8C">首页　课程　数据　我的与复盘（四项导航常显）</text>
+  <rect x="64" y="1646" width="440" height="128" rx="8" fill="#F5F8FA" stroke="#D6E3E9"/>
+  <rect x="520" y="1646" width="252" height="128" rx="8" fill="#EAF2F5" stroke="#D6E3E9"/>
+  <text x="80" y="1674" font-size="13" fill="#16232E">左栏：学习路径 / 一步一屏课程</text>
+  <text x="80" y="1698" font-size="12" fill="#5A6B78">判断题反馈</text>
+  <text x="536" y="1674" font-size="13" fill="#16232E">右栏：数据摘要 / 指标卡</text>
+  <text x="536" y="1698" font-size="12" fill="#5A6B78">口径就地展开、留痕列表</text>
+  <rect x="536" y="1708" width="220" height="56" rx="8" fill="#FFFFFF" stroke="#1E6F8C"/>
+  <text x="546" y="1726" font-size="10" fill="#1E6F8C">投教助教 ｜ AI 生成 ｜ 关闭</text>
+  <text x="546" y="1744" font-size="10" fill="#16232E">消息气泡 / 回答类型标记</text>
+  <text x="546" y="1758" font-size="10" fill="#5A6B78">输入消息，Enter 发送</text>
+  <circle cx="758" y="1754" r="16" fill="#2FA6A0"/>
+  <text x="750" y="1759" font-size="12" fill="#FFFFFF">助</text>
+  <rect x="48" y="1778" width="740" height="26" fill="#FFFFFF" stroke="#D6E3E9"/>
+  <text x="64" y="1796" font-size="11" fill="#5A6B78">免责条 ｜ AI 生成标识 ｜ 来源与口径标注（两端共用，常驻）</text>
+
+  <text x="820" y="1556" font-size="14" fill="#5A6B78">移动端窄屏（&lt;1024px）</text>
+  <rect x="820" y="1568" width="220" height="236" rx="12" fill="#FFFFFF" stroke="#D6E3E9"/>
+  <rect x="820" y="1568" width="220" height="36" rx="12" fill="url(#topbarGradient)"/>
+  <text x="834" y="1592" font-size="12" fill="#FFFFFF">理财入门台　更新时间</text>
+  <rect x="820" y="1604" width="220" height="28" fill="#EAF2F5"/>
+  <text x="834" y="1624" font-size="11" fill="#1E6F8C">单列堆叠 / 口径底部面板</text>
+  <rect x="834" y="1646" width="192" height="42" rx="8" fill="#F5F8FA" stroke="#D6E3E9"/>
+  <rect x="834" y="1696" width="192" height="42" rx="8" fill="#EAF2F5" stroke="#D6E3E9"/>
+  <text x="844" y="1672" font-size="11" fill="#16232E">卡片单列堆叠 1</text>
+  <text x="844" y="1722" font-size="11" fill="#16232E">卡片单列堆叠 2</text>
+  <rect x="820" y="1748" width="220" height="30" fill="#FFFFFF" stroke="#D6E3E9"/>
+  <text x="830" y="1768" font-size="10" fill="#1E6F8C">底部对话面板：投教助教 / 输入区</text>
+  <circle cx="1014" cy="1740" r="14" fill="#2FA6A0"/>
+  <text x="1007" y="1745" font-size="11" fill="#FFFFFF">助</text>
+  <rect x="820" y="1778" width="220" height="26" fill="#FFFFFF" stroke="#D6E3E9"/>
+  <text x="830" y="1796" font-size="10" fill="#5A6B78">底部四项标签 / AI 标识常驻</text>
+
+  <text x="48" y="1880" font-size="18" font-weight="500" fill="#123B5D">8 · 登录界面示意（对应 8.8、F13 / M8）</text>
+  <text x="48" y="1906" font-size="14" fill="#5A6B78">Web 端登录页（全屏前置页）</text>
+  <rect x="48" y="1918" width="740" height="236" rx="12" fill="#FFFFFF" stroke="#D6E3E9"/>
+  <rect x="48" y="1918" width="740" height="36" rx="12" fill="url(#topbarGradient)"/>
+  <text x="64" y="1942" font-size="13" fill="#FFFFFF">理财入门台</text>
+  <text x="640" y="1942" font-size="12" fill="#EAF2F5">数据更新时间</text>
+  <rect x="248" y="1974" width="340" height="150" rx="10" fill="#FFFFFF" stroke="#D6E3E9"/>
+  <text x="380" y="2004" font-size="18" font-weight="500" fill="#16232E">登录</text>
+  <rect x="272" y="2016" width="292" height="24" rx="6" fill="#F5F8FA" stroke="#D6E3E9"/><text x="282" y="2032" font-size="11" fill="#5A6B78">账号　内置账号输入</text>
+  <rect x="272" y="2046" width="292" height="24" rx="6" fill="#F5F8FA" stroke="#D6E3E9"/><text x="282" y="2062" font-size="11" fill="#5A6B78">密码　密码输入（哈希校验）</text>
+  <rect x="272" y="2076" width="292" height="24" rx="6" fill="#2FA6A0"/><text x="396" y="2092" font-size="12" fill="#FFFFFF">登录</text>
+  <text x="272" y="2114" font-size="10" fill="#C0483C">校验失败：固定提示文案，不提示账号是否存在</text>
+  <rect x="48" y="2128" width="740" height="26" fill="#FFFFFF" stroke="#D6E3E9"/>
+  <text x="64" y="2146" font-size="11" fill="#5A6B78">无注册入口 ｜ 不收集个人信息 ｜ 内容不构成投资建议</text>
+  <text x="600" y="1966" font-size="11" fill="#1E6F8C">无四项导航、无悬浮助教入口</text>
+
+  <text x="820" y="1906" font-size="14" fill="#5A6B78">移动端登录页（全屏单列）</text>
+  <rect x="820" y="1918" width="220" height="236" rx="12" fill="#FFFFFF" stroke="#D6E3E9"/>
+  <rect x="820" y="1918" width="220" height="36" rx="12" fill="url(#topbarGradient)"/>
+  <text x="834" y="1942" font-size="12" fill="#FFFFFF">理财入门台</text>
+  <rect x="834" y="1974" width="192" height="150" rx="10" fill="#FFFFFF" stroke="#D6E3E9"/>
+  <text x="912" y="2004" font-size="16" font-weight="500" fill="#16232E">登录</text>
+  <rect x="846" y="2016" width="168" height="24" rx="6" fill="#F5F8FA" stroke="#D6E3E9"/><text x="854" y="2032" font-size="10" fill="#5A6B78">账号输入</text>
+  <rect x="846" y="2046" width="168" height="24" rx="6" fill="#F5F8FA" stroke="#D6E3E9"/><text x="854" y="2062" font-size="10" fill="#5A6B78">密码输入</text>
+  <rect x="846" y="2076" width="168" height="24" rx="6" fill="#2FA6A0"/><text x="918" y="2092" font-size="11" fill="#FFFFFF">登录（全宽）</text>
+  <text x="846" y="2114" font-size="9" fill="#C0483C">失败固定提示，就近显示</text>
+  <rect x="820" y="2128" width="220" height="26" fill="#FFFFFF" stroke="#D6E3E9"/>
+  <text x="830" y="2146" font-size="9" fill="#5A6B78">免责条 / 无注册入口常驻</text>
+
+  <text x="48" y="2170" font-size="13" fill="#5A6B78">静态 SVG 设计标注，不作为可运行前端代码交付。本文档及据此搭建的原型仅用于个人学习与教学演示，不构成投资建议。</text>
+</svg>

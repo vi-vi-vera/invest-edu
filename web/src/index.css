@@ -1,0 +1,57 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: light;
+    --topbar-height: 56px;
+    --nav-height: 48px;
+    --disclaimer-height: 56px;
+  }
+
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+
+  body {
+    @apply bg-surface-page font-sans text-ink-main antialiased;
+    margin: 0;
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-brand-mid ring-offset-2 ring-offset-white;
+  }
+}
+
+@layer components {
+  .glass-panel {
+    @apply rounded-panel border border-white/70 bg-white/75 shadow-panel backdrop-blur-xl;
+  }
+
+  .section-title {
+    @apply text-[32px] font-semibold leading-tight text-ink-main;
+  }
+
+  .section-subtitle {
+    @apply text-[18px] font-medium text-ink-main;
+  }
+
+  .body-text {
+    @apply text-[16px] leading-7 text-ink-sub;
+  }
+
+  .primary-button {
+    @apply inline-flex items-center justify-center rounded-xl bg-brand-teal px-6 py-3 text-[16px] font-medium text-white transition-all duration-200 hover:bg-brand-mid hover:shadow-panel active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-brand-mid disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .ghost-button {
+    @apply inline-flex items-center justify-center rounded-xl border border-line bg-white px-5 py-2.5 text-[16px] font-medium text-brand-mid transition-all duration-200 hover:border-brand-teal hover:bg-surface-soft active:scale-[0.98];
+  }
+
+  .field-input {
+    @apply w-full rounded-xl border border-line bg-white px-4 py-3 text-[16px] text-ink-main outline-none transition-colors placeholder:text-ink-sub/70 focus:border-brand-mid focus:ring-2 focus:ring-brand-mid/20;
+  }
+}
