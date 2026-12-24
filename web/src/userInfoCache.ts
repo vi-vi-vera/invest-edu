@@ -19,19 +19,3 @@ export function setCachedUser(user: UserInfo): void {
 export function clearCachedUser(): void {
   window.localStorage.removeItem(USER_KEY);
 }
-
-export async function fetchMe(): Promise<UserInfo | null> {
-  const response = await fetch('/api/auth/me', { credentials: 'include' });
-  if (!response.ok) {
-    clearCachedUser();
-    return null;
-  }
-  const user = (await response.json()) as UserInfo;
-  setCachedUser(user);
-  return user;
-}
-
-export async function logout(): Promise<void> {
-  await fetch('/api/logout', { method: 'POST', credentials: 'include' });
-  clearCachedUser();
-}

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { APP_NAME, GLOBAL_DISCLAIMER } from '../constants/nav';
-import { setCachedUser, type UserInfo } from '../auth/session';
+import { ApiError, apiFetch } from '../api/request';
+import { setCachedUser, type UserInfo } from '../userInfoCache';
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -17,26 +18,19 @@ export default function LoginPage() {
     setError('');
     setPending(true);
 
-    const response = await fetch('/api/login', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      credentials: 'include',
-      body: JSON.stringify({ username:account.trim(), password }),
-    });
-
-    setPending(false);
-
-    if(!response.ok){
-      const data = (await response.json()) as { detail?: string };
-      setError(data.detail ?? '账号或密码错误');
-      return;
+    try {
+      const user = await apiFetch<UserInfo>('/api/login', {
+        method: 'POST',
+        body: JSON.stringify({ username: account.trim(), password }),
+        skipAuthRedirect: true,
+      });
+      setCachedUser(user);
+      navigate('/', { replace: true });
+    } catch (error) {
+      setError(error instanceof ApiError ? (error.detail ?? '账号或密码错误') : '请求失败，请稍后重试');
+    } finally {
+      setPending(false);
     }
-
-    const user = (await response.json()) as UserInfo;
-    setCachedUser(user);
-    navigate('/', { replace: true });
   };
 
   return (

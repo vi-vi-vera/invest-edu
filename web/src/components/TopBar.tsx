@@ -1,7 +1,8 @@
 import { LogOut } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { APP_NAME } from '../constants/nav';
-import { getCachedUser,logout } from '../auth/session';
+import { logout } from '../auth/authApi';
+import { getCachedUser } from '../userInfoCache';
 
 export default function TopBar() {
   const navigate = useNavigate();

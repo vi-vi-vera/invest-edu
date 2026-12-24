@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import AppLayout from './layout/AppLayout';
 import LoginPage from './pages/LoginPage';
-import { fetchMe } from './auth/session';
+import { fetchMe } from './auth/authApi';
 
 const HomePage = lazy(() => import('./pages/HomePage'));
 const CoursePage = lazy(() => import('./pages/CoursePage'));
