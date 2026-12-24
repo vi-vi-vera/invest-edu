@@ -1,13 +1,15 @@
 import { LogOut } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { APP_NAME } from '../constants/nav';
-import { clearSession } from '../auth/session';
+import { getCachedUser,logout } from '../auth/session';
 
 export default function TopBar() {
   const navigate = useNavigate();
 
+  const user = getCachedUser();
+
   const handleLogout = () => {
-    clearSession();
+    logout();
     navigate('/login', { replace: true });
   };
 
@@ -16,6 +18,7 @@ export default function TopBar() {
       <div className="mx-auto flex h-full max-w-[1200px] items-center justify-between px-6 md:px-10">
         <span className="text-[18px] font-semibold tracking-wide text-white">{APP_NAME}</span>
         <div className="flex items-center gap-5">
+          {user && <span className="hidden text-[13px] text-white/85 sm:inline">{user.username}</span>}
           <span className="hidden text-[13px] text-white/85 sm:inline">数据更新：每日采集后更新</span>
           <button
             type="button"

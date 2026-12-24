@@ -1,16 +1,41 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { APP_NAME, GLOBAL_DISCLAIMER } from '../constants/nav';
-import { setSession } from '../auth/session';
+import { setCachedUser, type UserInfo } from '../auth/session';
 
 export default function LoginPage() {
   const navigate = useNavigate();
   const [account, setAccount] = useState('');
   const [password, setPassword] = useState('');
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+  const [error, setError] = useState('');
+  const [pending, setPending] = useState(false);
+
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setSession(account.trim() || '内置账号');
+
+    setError('');
+    setPending(true);
+
+    const response = await fetch('/api/login', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      credentials: 'include',
+      body: JSON.stringify({ username:account.trim(), password }),
+    });
+
+    setPending(false);
+
+    if(!response.ok){
+      const data = (await response.json()) as { detail?: string };
+      setError(data.detail ?? '账号或密码错误');
+      return;
+    }
+
+    const user = (await response.json()) as UserInfo;
+    setCachedUser(user);
     navigate('/', { replace: true });
   };
 
@@ -51,13 +76,14 @@ export default function LoginPage() {
                 className="field-input"
               />
             </label>
-            <button type="submit" className="primary-button mt-2 w-full cursor-pointer">
-              登录
+            <button type="submit" disabled={pending} className="primary-button mt-2 w-full cursor-pointer">
+              {pending ? '登录中...' : '登录'}
             </button>
           </form>
 
+          {error && <p className="mt-3 text-[13px] text-ink-error">{error}</p>}
           <p className="mt-5 text-[13px] leading-6 text-ink-sub">
-            校验失败时使用固定提示文案，不提示账号是否存在。框架阶段仅打通页面跳转，内置账号校验与密码哈希待接入 M8。
+            校验失败时使用固定提示文案，不提示账号是否存在。
           </p>
           <p className="mt-3 text-[13px] text-ink-sub">无注册入口 · 不收集个人信息</p>
         </div>

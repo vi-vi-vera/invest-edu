@@ -1,26 +1,37 @@
-export interface LocalSession {
-  accountLabel: string;
-  createdAt: string;
+export interface UserInfo {
+  account_id: number;
+  username: string;
 }
 
-const SESSION_KEY = 'invest-edu.session';
+const USER_KEY = 'invest-edu.user';
 
-export function getSession(): LocalSession | null {
-  const raw = window.localStorage.getItem(SESSION_KEY);
+export function getCachedUser(): UserInfo | null {
+  const raw = window.localStorage.getItem(USER_KEY);
   if (!raw) return null;
-  const parsed = JSON.parse(raw) as LocalSession;
-  return parsed.accountLabel ? parsed : null;
+  const parsed = JSON.parse(raw) as UserInfo;
+  return parsed.username ? parsed : null;
 }
 
-export function setSession(accountLabel: string): LocalSession {
-  const session: LocalSession = {
-    accountLabel,
-    createdAt: new Date().toISOString(),
-  };
-  window.localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-  return session;
+export function setCachedUser(user: UserInfo): void {
+  window.localStorage.setItem(USER_KEY, JSON.stringify(user));
 }
 
-export function clearSession(): void {
-  window.localStorage.removeItem(SESSION_KEY);
+export function clearCachedUser(): void {
+  window.localStorage.removeItem(USER_KEY);
+}
+
+export async function fetchMe(): Promise<UserInfo | null> {
+  const response = await fetch('/api/auth/me', { credentials: 'include' });
+  if (!response.ok) {
+    clearCachedUser();
+    return null;
+  }
+  const user = (await response.json()) as UserInfo;
+  setCachedUser(user);
+  return user;
+}
+
+export async function logout(): Promise<void> {
+  await fetch('/api/logout', { method: 'POST', credentials: 'include' });
+  clearCachedUser();
 }
