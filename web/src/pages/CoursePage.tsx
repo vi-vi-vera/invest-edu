@@ -1,11 +1,63 @@
-import { useState } from 'react';
-import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
+import { useState,useCallback,useEffect } from 'react';
+import { ArrowRight, Check } from 'lucide-react';
+import { apiFetch } from '../api/request';
 
-const STEPS = ['认识规则', '准备材料', '按顺序操作', '核对结果'];
+interface StepData {
+  course_id: string;
+  step_id: number;
+  total: number;
+  body: string;
+  question: { text: string; options: string[] };
+  source: string;
+  completed: number;
+}
+
+interface AnswerResult {
+  correct: boolean;
+  feedback: string;
+}
 
 export default function CoursePage() {
-  const [step, setStep] = useState(1);
-  const [answer, setAnswer] = useState<'right' | 'wrong' | null>(null);
+  const [step, setStep] = useState<StepData | null>(null);
+  const [answer, setAnswer] = useState<AnswerResult | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+
+  const loadSteps= useCallback(async () => {
+    setLoading(true);
+    setError('');
+    setAnswer(null);
+    
+    try{
+      setStep(await apiFetch<StepData>('/course/step'))
+    }catch{
+      setError('课程内容加载失败，请稍后重试');
+    }finally{
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadSteps();
+  }, [loadSteps]);
+
+  const submitAnswer = async (choice: number) => {
+    setPending(true);
+    setError('');
+    try {
+      setAnswer(
+        await apiFetch<AnswerResult>('/course/answer', {
+          method: 'POST',
+          body: JSON.stringify({ choice }),
+        })
+      );
+    } catch (e) {
+      setError('提交答案失败，请稍后重试');
+    } finally {
+      setPending(false);
+    }
+  };
 
   return (
     <div className="animate-fade-up space-y-8">
@@ -14,83 +66,81 @@ export default function CoursePage() {
         <p className="body-text mt-3">每屏只讲一条规则，配一道判断与即时反馈，打勾后才进入下一步（8.3）。</p>
       </section>
 
-      <div className="glass-panel flex flex-wrap items-center gap-3 p-5">
-        {STEPS.map((name, index) => (
-          <span key={name} className="flex items-center gap-2 text-[14px] text-ink-main">
-            <span
-              className={`flex h-7 w-7 items-center justify-center rounded-full border ${
-                index < step
-                  ? 'border-brand-teal bg-brand-teal text-white'
-                  : index === step
-                    ? 'border-brand-amber bg-brand-amber/10 text-brand-deep'
-                    : 'border-line bg-white text-ink-sub'
-              }`}
-            >
-              {index < step ? <Check size={14} aria-hidden /> : index + 1}
-            </span>
-            {name}
-            {index < STEPS.length - 1 && <span className="mx-2 h-px w-8 bg-line" />}
-          </span>
-        ))}
-      </div>
+      {error && <p className="text-[13px] text-state-error">{error}</p>}
+      {loading && !step && <p className="text-[16px] text-ink-sub">正在加载课程…</p>}
 
-      <section className="grid gap-6 md:grid-cols-[1.6fr_1fr]">
-        <article className="glass-panel p-6 md:p-9">
-          <span className="text-[13px] font-medium text-brand-mid">第 {step + 1} 步 / 共 {STEPS.length} 步</span>
-          <h2 className="mt-4 text-[26px] font-semibold text-ink-main">{STEPS[step]}</h2>
-          <p className="body-text mt-5">
-            开户流程按真实顺序分步讲解：先弄懂每一步在做什么，再准备对应材料，最后核对结果。教程只描述流程与规则，不推荐任何具体机构或标的。
-          </p>
-          <div className="mt-6 flex gap-3">
-            <button
-              type="button"
-              onClick={() => { setStep((value) => Math.max(0, value - 1)); setAnswer(null); }}
-              disabled={step === 0}
-              className="ghost-button cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <ArrowLeft size={16} aria-hidden /> 上一步
-            </button>
-            <button
-              type="button"
-              onClick={() => { setStep((value) => Math.min(STEPS.length - 1, value + 1)); setAnswer(null); }}
-              disabled={step === STEPS.length - 1}
-              className="primary-button cursor-pointer"
-            >
-              下一步 <ArrowRight size={16} aria-hidden />
-            </button>
+      {step && (
+        <>
+          <div className="glass-panel flex flex-wrap items-center gap-3 p-5">
+            {Array.from({ length: step.total }, (_, index) => index + 1).map((no) => (
+              <span key={no} className="flex items-center gap-2 text-[14px] text-ink-main">
+                <span
+                  className={`flex h-7 w-7 items-center justify-center rounded-full border ${
+                    no < step.step_id
+                      ? 'border-brand-teal bg-brand-teal text-white'
+                      : no === step.step_id
+                        ? 'border-brand-amber bg-brand-amber/10 text-brand-deep'
+                        : 'border-line bg-white text-ink-sub'
+                  }`}
+                >
+                  {no < step.step_id ? <Check size={14} aria-hidden /> : no}
+                </span>
+                {no < step.total && <span className="mx-2 h-px w-8 bg-line" />}
+              </span>
+            ))}
           </div>
-        </article>
 
-        <aside className="glass-panel p-6 md:p-8">
-          <h3 className="section-subtitle">判断题</h3>
-          <p className="body-text mt-3">看懂规则之后，先确认材料顺序，再进入下一步吗？</p>
-          <div className="mt-5 flex flex-col gap-3">
-            <button
-              type="button"
-              onClick={() => setAnswer('right')}
-              className="ghost-button cursor-pointer justify-start"
-            >
-              是，先确认顺序
-            </button>
-            <button
-              type="button"
-              onClick={() => setAnswer('wrong')}
-              className="ghost-button cursor-pointer justify-start"
-            >
-              直接跳到最后一步
-            </button>
-          </div>
-          {answer && (
-            <p className={`mt-5 text-[14px] leading-6 ${answer === 'right' ? 'text-state-ok' : 'text-state-error'}`}>
-              {answer === 'right'
-                ? '正确：顺序本身就是规则的一部分，跳步容易漏掉前置条件。'
-                : '再想想：跳步会漏掉前置条件，按顺序核对才是教程要练的习惯。'}
-            </p>
-          )}
-        </aside>
-      </section>
+          <section className="grid gap-6 md:grid-cols-[1.6fr_1fr]">
+            <article className="glass-panel p-6 md:p-9">
+              <span className="text-[13px] font-medium text-brand-mid">
+                第 {step.step_id} 步 / 共 {step.total} 步
+              </span>
+              <p className="body-text mt-5">{step.body}</p>
+              <p className="mt-4 text-[13px] text-ink-sub">内容出处：{step.source}</p>
 
-      <p className="text-[13px] text-ink-sub">有不懂的名词，点右下角悬浮入口唤起投教助教，只讲方法论与数据口径。</p>
+              {step.completed === 1 ? (
+                <p className="mt-6 text-[16px] font-medium text-state-ok">课程已完成</p>
+              ) : (
+                answer?.correct && (
+                  <button
+                    type="button"
+                    onClick={loadSteps}
+                    disabled={loading}
+                    className="primary-button mt-6 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {loading ? '加载中…' : '继续下一步'} <ArrowRight size={16} aria-hidden />
+                  </button>
+                )
+              )}
+            </article>
+
+            <aside className="glass-panel p-6 md:p-8">
+              <h3 className="section-subtitle">判断题</h3>
+              <p className="body-text mt-3">{step.question.text}</p>
+              <div className="mt-5 flex flex-col gap-3">
+                {step.question.options.map((option, index) => (
+                  <button
+                    key={option}
+                    type="button"
+                    disabled={pending || loading || step.completed === 1 || answer?.correct === true}
+                    onClick={() => submitAnswer(index)}
+                    className="ghost-button cursor-pointer justify-start disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {option}
+                  </button>
+                ))}
+              </div>
+              {answer && (
+                <p className={`mt-5 text-[14px] leading-6 ${answer.correct ? 'text-state-ok' : 'text-state-error'}`}>
+                  {answer.feedback}
+                </p>
+              )}
+            </aside>
+          </section>
+
+          <p className="text-[13px] text-ink-sub">有不懂的名词，点右下角悬浮入口唤起投教助教，只讲方法论与数据口径。</p>
+        </>
+      )}
     </div>
   );
 }

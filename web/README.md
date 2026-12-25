@@ -32,7 +32,7 @@ src/
 ├── App.tsx                  # 路由与登录态守卫（loading / ok / no 三态）
 ├── index.css                # Tailwind 指令、配色变量与通用组件类
 ├── userInfoCache.ts         # 用户信息展示缓存（invest-edu.user）
-├── api/request.ts           # 公共请求方法 apiFetch 与 ApiError（含 401 拦截）
+├── api/request.ts           # 公共请求方法 apiFetch（默认 /api 前缀、可自定义/空前缀、超时、401 拦截）与 ApiError
 ├── auth/authApi.ts          # fetchMe / logout 两个认证接口调用
 ├── constants/nav.ts         # 四项导航与全局免责文案
 ├── layout/AppLayout.tsx     # 顶部栏 + 导航 + 主体 + 免责条 + 悬浮助教

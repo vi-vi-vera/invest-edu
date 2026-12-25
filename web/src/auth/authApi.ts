@@ -3,7 +3,7 @@ import { clearCachedUser, setCachedUser, type UserInfo } from '../userInfoCache'
 
 export async function fetchMe(): Promise<UserInfo | null> {
   try {
-    const user = await apiFetch<UserInfo>('/api/auth/me', { skipAuthRedirect: true });
+    const user = await apiFetch<UserInfo>('/auth/me', { skipAuthRedirect: true });
     setCachedUser(user);
     return user;
   } catch {
@@ -13,7 +13,7 @@ export async function fetchMe(): Promise<UserInfo | null> {
 }
 
 export async function logout(): Promise<void> {
-  await apiFetch<{ status: string }>('/api/logout', {
+  await apiFetch<{ status: string }>('/logout', {
     method: 'POST',
     skipAuthRedirect: true,
   }).catch(() => undefined);

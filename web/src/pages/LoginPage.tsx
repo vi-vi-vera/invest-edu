@@ -19,7 +19,7 @@ export default function LoginPage() {
     setPending(true);
 
     try {
-      const user = await apiFetch<UserInfo>('/api/login', {
+      const user = await apiFetch<UserInfo>('/login', {
         method: 'POST',
         body: JSON.stringify({ username: account.trim(), password }),
         skipAuthRedirect: true,

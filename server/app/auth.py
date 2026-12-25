@@ -1,13 +1,13 @@
 import hashlib
 import hmac
 import secrets
-from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel
 
 from .config import SESSION_COOKIE_NAME
 from .db import get_connection
+from .utils import later_text, now_text
 
 router = APIRouter()
 
@@ -20,10 +20,6 @@ SESSION_TTL_SECONDS = 86400
 class LoginRequest(BaseModel):
     username: str
     password: str
-
-
-def now_text() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def token_hash(token: str) -> str:
@@ -80,9 +76,7 @@ def login(body: LoginRequest, response: Response):
 
     token = secrets.token_urlsafe(32)
     created_at = now_text()
-    expires_at = (
-        datetime.now(timezone.utc) + timedelta(seconds=SESSION_TTL_SECONDS)
-    ).strftime("%Y-%m-%dT%H:%M:%SZ")
+    expires_at = later_text(SESSION_TTL_SECONDS)
 
     conn = get_connection()
     conn.execute(
