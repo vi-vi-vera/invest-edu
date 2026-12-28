@@ -1,6 +1,6 @@
 # invest-edu 后台服务
 
-Python + FastAPI 的后台服务，已实现内置账号登录（F13 / M8 / 8.8）、会话管理、课程进度（M1）、复盘输出物（M5 / V8）、采集 agent 第一版与助教问答留痕（M4 / 6-6，非向量检索链路）；其余模块按 `docs/` 下文档逐步推进。
+Python + FastAPI 的后台服务，已实现内置账号登录（F13 / M8 / 8.8）、会话管理、课程进度（M1）、复盘输出物（M5 / V8）、采集 agent 第一版、助教问答留痕（M4 / 6-6，非向量检索链路）与数据与口径页面（M2 / V3）；其余模块按 `docs/` 下文档逐步推进。
 
 ## 启动
 
@@ -28,7 +28,8 @@ server/
 │   │   ├── course.py             # /api/course/step、/api/course/answer
 │   │   ├── review.py             # /api/review/outputs 系列
 │   │   ├── collection.py         # /api/collection/workflows、/api/collection/runs 系列
-│   │   └── assistant.py          # /api/assistant/ask、/api/assistant/traces
+│   │   ├── assistant.py          # /api/assistant/ask、/api/assistant/traces
+│   │   └── data.py               # /api/data/quotes
 │   ├── core/                     # 工具函数与基础设施集中
 │   │   ├── config.py             # 库文件路径、端口、cookie 名称；不含密钥
 │   │   ├── db.py                 # 连接助手，仅开启 PRAGMA foreign_keys = ON
@@ -101,6 +102,7 @@ server/
 | `POST /api/collection/workflows/{workflow_id}/run` | 手动触发一次执行，返回 `run_id`；流程不存在或停用返回 400 |
 | `POST /api/assistant/ask` | 先 `current_account` 与边界拦截，再走非向量检索组装回答；返回回答类型、正文、引用出处、AI 生成标识、免责与 `retrieved`，并写一条 `qa_traces` |
 | `GET /api/assistant/traces` | 按账号隔离返回最近 50 条问答留痕（时间、问题、回答类型、引用出处、AI 生成标识、实验通道状态），**不返回回答正文** |
+| `GET /api/data/quotes` | 返回库里可选的 `code` 列表、所选标的的日线记录（含数据源 / 采集时间 / 口径三留痕字段）、最近一次采集运行状态与更新时间；`code` 只接受库里已有的值，`limit` 限 1-200 |
 
 上述接口除 `/api/health`、`/api/login` 与 `/api/logout` 外均要求登录态，未登录统一 401。
 
@@ -182,5 +184,6 @@ erDiagram
 
 - 已实现：采集 agent 第一版（流程定义 / 运行记录 / 节点状态三张表、解释型执行器、provider 抽象与 AkShare 接入、数值实体三留痕字段、失败分类与换源、重试降频、手动与定时触发入口、前端三视图），见 `docs/采集agent设计说明.md` 与 `docs/采集架构调研.md`。
 - 已实现：第 6 步 6-1～6-5（总结产物 `content_summaries`、占位总结节点与缓存 / 失败分类、两张派生索引表、模型服务只定接口边界）；助教问答 M4 的非向量检索链路与问答留痕展示（6-6a～6-6e，含边界拦截、固定拒答模板、出处与免责、按账号隔离的留痕列表）。
-- 后续：M2 数据与口径、M6 规则层其余留痕与边界拦截、M7 实验通道（默认 `off`、界面无入口）、向量检索与 `content_embeddings` 写入策略。
+- 已实现：M2 数据与口径（V3）：`GET /api/data/quotes`、数据页切换器 / 历史收盘价曲线 / 三张指标卡与口径展开、数据正常 / 数据缺失 / 采集失败三类状态与「前往采集流程重试」入口、数据页与全局顶部栏更新时间取自采集运行记录；不补估算值、不造缺失日，见 `docs/采集agent设计说明.md` 9.4 节。
+- 后续：M6 规则层其余留痕与边界拦截、M7 实验通道（默认 `off`、界面无入口）、向量检索与 `content_embeddings` 写入策略。
 - 未定案议题：cron 配置、交易日日历实体、自费模型服务接入与预算数值、embedding 模型与维度、索引重建，见 `docs/采集架构设想.md`（7 项待决问题）与 `docs/采集agent设计说明.md` 第 9 节。

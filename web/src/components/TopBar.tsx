@@ -3,11 +3,30 @@ import { useNavigate } from 'react-router-dom';
 import { APP_NAME } from '../constants/nav';
 import { logout } from '../auth/authApi';
 import { getCachedUser } from '../userInfoCache';
+import { useEffect, useState } from 'react';
+import { apiFetch } from '../api/request';
+
 
 export default function TopBar() {
   const navigate = useNavigate();
 
   const user = getCachedUser();
+  const [updatedAt, setUpdatedAt] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    apiFetch<{ updated_at: string | null }>('/data/quotes', { skipAuthRedirect: true })
+      .then((data) => {
+        if (active) setUpdatedAt(data.updated_at);
+      })
+      .catch(() => {
+        if (active) setUpdatedAt(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
 
   const handleLogout = () => {
     logout();
@@ -20,7 +39,8 @@ export default function TopBar() {
         <span className="text-[18px] font-semibold tracking-wide text-white">{APP_NAME}</span>
         <div className="flex items-center gap-5">
           {user && <span className="hidden text-[13px] text-white/85 sm:inline">{user.username}</span>}
-          <span className="hidden text-[13px] text-white/85 sm:inline">数据更新：每日采集后更新</span>
+          <span className="hidden text-[13px] text-white/85 sm:inline">数据更新：{updatedAt ?? '暂无采集运行记录'}</span>
+
           <button
             type="button"
             onClick={handleLogout}
