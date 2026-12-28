@@ -6,6 +6,8 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { Bot, Grip, Send, X } from 'lucide-react';
+import { apiFetch } from '../api/request';
+
 
 interface Offset {
   right: number;
@@ -16,7 +18,21 @@ interface Bubble {
   id: number;
   from: 'user' | 'assistant';
   text: string;
+  kind?: string;
+  citation?: string;
 }
+
+interface AnswerResponse {
+  answer_type: string;
+  content: string;
+  citations: string[];
+  ai_generated: boolean;
+  disclaimer: string;
+  retrieved: boolean;
+}
+
+const ERROR_NOTE = '请求失败，请稍后再试。';
+
 
 const POSITION_KEY = 'invest-edu.assistant-position';
 const DEFAULT_OFFSET: Offset = { right: 24, bottom: 88 };
@@ -36,6 +52,8 @@ export default function FloatingAssistant() {
   const [bubbles, setBubbles] = useState<Bubble[]>([
     { id: 1, from: 'assistant', text: '我是投教助教，只讲概念、数据口径与课程方法。' },
   ]);
+  const [sending, setSending] = useState(false);
+
   const dragRef = useRef<{ startX: number; startY: number; origin: Offset; moved: boolean } | null>(null);
 
   useEffect(() => {
@@ -99,16 +117,42 @@ export default function FloatingAssistant() {
     window.localStorage.setItem(POSITION_KEY, JSON.stringify(clamped));
   };
 
-  const send = () => {
-    const text = draft.trim();
-    if (!text) return;
-    setBubbles((current) => [
-      ...current,
-      { id: Date.now(), from: 'user', text },
-      { id: Date.now() + 1, from: 'assistant', text: FRAME_NOTE },
-    ]);
-    setDraft('');
-  };
+    const send = async () => {
+      const text = draft.trim();
+      if (!text || sending) return;
+      setBubbles((current) => [...current, { id: Date.now(), from: 'user', text }]);
+      setDraft('');
+      setSending(true);
+      try {
+        const answer = await apiFetch<AnswerResponse>('/assistant/ask', {
+          method: 'POST',
+          body: JSON.stringify({ question: text }),
+        });
+        setBubbles((current) => [
+          ...current,
+          {
+            id: Date.now() + 1,
+            from: 'assistant',
+            text: answer.content,
+            kind: answer.answer_type,
+            citation: answer.citations.join('；'),
+          },
+        ]);
+      } catch (err: unknown) {
+        setBubbles((current) => [
+          ...current,
+          {
+            id: Date.now() + 1,
+            from: 'assistant',
+            text: err instanceof Error ? err.message : ERROR_NOTE,
+            kind: '请求失败',
+          },
+        ]);
+      } finally {
+        setSending(false);
+      }
+    };
+
 
   return (
     <>
@@ -163,9 +207,16 @@ export default function FloatingAssistant() {
                   }`}
                 >
                   {bubble.from === 'assistant' && (
-                    <span className="mb-1 block text-[11px] font-medium text-brand-mid">方法论讲解</span>
+                    <span className="mb-1 block text-[11px] font-medium text-brand-mid">
+                      {bubble.kind ?? '方法论讲解'}
+                    </span>
                   )}
                   {bubble.text}
+                  {bubble.citation && (
+                    <span className="mt-1 block text-[11px] text-ink-sub">
+                      引用出处：{bubble.citation}
+                    </span>
+                  )}
                 </div>
               </div>
             ))}
@@ -195,7 +246,7 @@ export default function FloatingAssistant() {
                 onClick={send}
                 aria-label="发送消息"
                 className="inline-flex h-[46px] w-[46px] shrink-0 cursor-pointer items-center justify-center rounded-xl bg-brand-teal text-white transition-all duration-200 hover:bg-brand-mid active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
-                disabled={!draft.trim()}
+                disabled={!draft.trim() || sending}
               >
                 <Send size={18} aria-hidden />
               </button>

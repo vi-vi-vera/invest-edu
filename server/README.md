@@ -1,6 +1,6 @@
 # invest-edu 后台服务
 
-Python + FastAPI 的后台服务，已实现内置账号登录（F13 / M8 / 8.8）、会话管理、课程进度（M1）与复盘输出物（M5 / V8）；其余模块按 `docs/` 下文档逐步推进。
+Python + FastAPI 的后台服务，已实现内置账号登录（F13 / M8 / 8.8）、会话管理、课程进度（M1）、复盘输出物（M5 / V8）、采集 agent 第一版与助教问答留痕（M4 / 6-6，非向量检索链路）；其余模块按 `docs/` 下文档逐步推进。
 
 ## 启动
 
@@ -26,20 +26,33 @@ server/
 │   ├── api/                      # 接口声明集中
 │   │   ├── auth.py               # /api/login、/api/auth/me、/api/logout
 │   │   ├── course.py             # /api/course/step、/api/course/answer
-│   │   └── review.py             # /api/review/outputs 系列
+│   │   ├── review.py             # /api/review/outputs 系列
+│   │   ├── collection.py         # /api/collection/workflows、/api/collection/runs 系列
+│   │   └── assistant.py          # /api/assistant/ask、/api/assistant/traces
 │   ├── core/                     # 工具函数与基础设施集中
 │   │   ├── config.py             # 库文件路径、端口、cookie 名称；不含密钥
 │   │   ├── db.py                 # 连接助手，仅开启 PRAGMA foreign_keys = ON
 │   │   ├── utils.py              # 公共时间工具：now_text / later_text（ISO8601 UTC）
-│   │   └── security.py           # token_hash / verify_password / current_account
-│   └── collection/               # 采集 agent 的业务实现：执行器与后续 provider（逐步实现）
+│   │   ├── security.py           # token_hash / verify_password / current_account
+│   │   ├── guard.py              # 边界拦截与回答类型判定、固定拒答模板
+│   │   ├── retrieval.py          # 非向量检索层：chunks 定位 → 回内容源取正文与出处
+│   │   └── answer.py             # 回答模板组装与免责文案
+│   ├── collection/               # 采集 agent 业务实现
+│   │   ├── engine.py             # 解释型执行器、运行记录与节点状态
+│   │   ├── providers.py          # provider 抽象、AkShare 接入、失败分类与换源
+│   │   └── summary.py            # 占位总结节点与 content_summaries 产物
 ├── db/
 │   ├── init_db.py                # accounts / login_sessions
 │   ├── create_account.py         # 内置账号初始化：带盐 scrypt 哈希
 │   ├── init_course_steps.py      # course_steps + 4 行课程内容
 │   ├── init_learning_progress.py # learning_progress
 │   ├── init_review_outputs.py    # review_outputs + 按账号/层级索引
-│   └── init_workflows.py         # workflow_definitions / workflow_runs / workflow_run_steps
+│   ├── init_workflows.py         # workflow_definitions / workflow_runs / workflow_run_steps
+│   ├── init_daily_quotes.py      # daily_quotes（数值实体三留痕字段）
+│   ├── init_content_summaries.py # content_summaries（AI 总结产物）
+│   ├── init_rag_index.py         # content_chunks / content_embeddings（派生索引）
+│   ├── init_qa_traces.py         # qa_traces（问答留痕）
+│   └── run_scheduled.py          # 定时触发入口（独立脚本，跑完即退出）
 ├── data/                # SQLite 单文件目录，已被 .gitignore 忽略
 ├── requirements.txt
 └── .gitignore
@@ -58,7 +71,13 @@ server/
 .venv/bin/python -m db.init_learning_progress
 .venv/bin/python -m db.init_review_outputs
 .venv/bin/python -m db.init_workflows
+.venv/bin/python -m db.init_daily_quotes
+.venv/bin/python -m db.init_content_summaries
+.venv/bin/python -m db.init_rag_index
+.venv/bin/python -m db.init_qa_traces
 ```
+
+定时触发单独用 `.venv/bin/python -m db.run_scheduled`：跑完即退出、不常驻；cron 配置尚未做。
 
 `core/db.py` 不含建表语句，健康检查不访问数据库；仓库不预置库文件或账号数据，`data/` 已被 `.gitignore` 忽略。
 
@@ -75,10 +94,19 @@ server/
 | `GET /api/review/outputs` | 按账号返回五层输出物（层级升序、创建时间倒序），含内容与回看状态 |
 | `POST /api/review/outputs` | 保存一条输出物；层级限 1-5、内容非空，`related_target` 仅第 2 层（自选池）可传 |
 | `POST /api/review/outputs/{output_id}/reviewed` | 标记已回看；`WHERE id = ? AND account_id = ?` 保证按账号隔离，越权返回 404 |
+| `GET /api/collection/workflows` | 返回流程定义列表（含 `definition_json`、触发类型、启用状态） |
+| `POST /api/collection/workflows` | 新建流程定义；流程名非空且不可重名，节点列表存成 `{"nodes": [...]}` |
+| `GET /api/collection/runs` | 按运行 id 倒序返回运行记录，可按 `workflow_id` 过滤、`limit` 限 1-100 |
+| `GET /api/collection/runs/{run_id}/steps` | 按 `step_index` 返回该次运行的节点状态、provider 与失败原因 |
+| `POST /api/collection/workflows/{workflow_id}/run` | 手动触发一次执行，返回 `run_id`；流程不存在或停用返回 400 |
+| `POST /api/assistant/ask` | 先 `current_account` 与边界拦截，再走非向量检索组装回答；返回回答类型、正文、引用出处、AI 生成标识、免责与 `retrieved`，并写一条 `qa_traces` |
+| `GET /api/assistant/traces` | 按账号隔离返回最近 50 条问答留痕（时间、问题、回答类型、引用出处、AI 生成标识、实验通道状态），**不返回回答正文** |
+
+上述接口除 `/api/health`、`/api/login` 与 `/api/logout` 外均要求登录态，未登录统一 401。
 
 ## 数据库结构
 
-单文件 `data/invest-edu.sqlite`，当前已落地 5 张表：
+单文件 `data/invest-edu.sqlite`，当前已落地 13 张业务表（另有 SQLite 内部的 `sqlite_sequence`）。下图是账号、课程与复盘相关的 5 张基础表，采集与 RAG 相关的表见后文：
 
 ```mermaid
 erDiagram
@@ -136,17 +164,23 @@ erDiagram
 - `review_outputs` 按账号隔离，`idx_review_outputs_account(account_id, level)` 服务于按层级回看；`related_target` 可空且只用于自选池记录。
 - 业务数据按 `account_id` 隔离；实验通道记录（`self_only` 时才有）不进默认通道。
 
-### RAG 派生索引（结构已建，向量与检索待实现）
+### RAG 派生索引与问答留痕（非向量检索链路已实现，向量待定）
 
-按已定的存储分层，助教 RAG 不做第二个数据库，复用同一份内容源，在同一 SQLite 文件里的两张**派生表**：
+按已定的存储分层，助教 RAG 不做第二个数据库，复用同一份内容源，在同一 SQLite 文件里的**派生表与留痕表**：
 
 - `content_chunks`：来源类型、来源 id、出处、授权核验状态、创建时间；**只做定位，不存正文**（与「索引不复制正文」口径一致，原先记录的「块文本」已修订）。
-- `content_embeddings`：块 id、向量（第一版可空）、embedding 模型与版本、创建时间；模型与维度待单独定。
+- `content_embeddings`：块 id、向量（第一版可空）、embedding 模型与版本、创建时间；表结构已建但**未写向量**，模型与维度待单独定。
+- `content_summaries`：采集总结产物唯一一份正文，带数据源 / 采集时间 / 口径三留痕字段、模型与生成配置版本、AI 生成标识、授权核验与状态原因。
+- `daily_quotes`：采集入库的数值实体，带三留痕字段。
+- `qa_traces`：问答留痕，按 `account_id` 外键隔离；含时间、问题、回答类型、正文、引用出处、AI 生成标识、是否来自实验通道（恒为否）。
 
-索引只保存"怎么找到内容源"，不复制正文，可由 `course_steps`、已核对内容、带三个留痕字段的数值实体与 `content_summaries` 重建；检索范围限定在自有存储与已核对课程内容（技术文档 8 章），回答附出处、AI 生成标识、免责并写入问答留痕。两张表属 M4 助教模块第 0 步，**已建结构、未写向量，检索链路未实现**，上图不含它们。
+索引只保存"怎么找到内容源"，不复制正文，可由 `course_steps`、已核对内容、带三个留痕字段的数值实体与 `content_summaries` 重建；检索范围限定在自有存储与已核对课程内容（技术文档 8 章），回答附出处、AI 生成标识、免责并写入问答留痕。2026-12-28 已实现**非向量版**检索链路（`content_chunks` 定位 → 回内容源取正文与出处）与「我的与复盘」留痕回看；向量检索与 `content_embeddings` 写入仍待定，上图不含这些表。
 
-## 未实现（后续模块）
+采集侧另有 `workflow_definitions` / `workflow_runs` / `workflow_run_steps` 三张表：流程定义是数据（`definition_json`），运行记录与节点状态分别留痕；`workflow_runs.id` 与 `content_summaries.run_id` 关联总结产物。
+
+## 实现状态与后续模块
 
 - 已实现：采集 agent 第一版（流程定义 / 运行记录 / 节点状态三张表、解释型执行器、provider 抽象与 AkShare 接入、数值实体三留痕字段、失败分类与换源、重试降频、手动与定时触发入口、前端三视图），见 `docs/采集agent设计说明.md` 与 `docs/采集架构调研.md`。
-- 后续：M2 数据与口径、M4 助教问答（含上述 RAG）、M6 规则层留痕与边界拦截（含问答留痕展示）、M7 实验通道（默认 `off`、界面无入口）；采集侧第 6 步「总结汇总 + 派生表」待做。
-- 未定案议题：cron 配置、交易日日历实体、模型调用预算与缓存、embedding 模型与索引重建，见 `docs/采集架构设想.md`（7 项待决问题）与 `docs/采集agent设计说明.md` 第 6 节。
+- 已实现：第 6 步 6-1～6-5（总结产物 `content_summaries`、占位总结节点与缓存 / 失败分类、两张派生索引表、模型服务只定接口边界）；助教问答 M4 的非向量检索链路与问答留痕展示（6-6a～6-6e，含边界拦截、固定拒答模板、出处与免责、按账号隔离的留痕列表）。
+- 后续：M2 数据与口径、M6 规则层其余留痕与边界拦截、M7 实验通道（默认 `off`、界面无入口）、向量检索与 `content_embeddings` 写入策略。
+- 未定案议题：cron 配置、交易日日历实体、自费模型服务接入与预算数值、embedding 模型与维度、索引重建，见 `docs/采集架构设想.md`（7 项待决问题）与 `docs/采集agent设计说明.md` 第 9 节。

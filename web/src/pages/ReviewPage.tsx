@@ -26,10 +26,16 @@ const LEVELS = [
   { type: '复盘结论', hint: '复盘层：回看记录后的结论' },
 ];
 
-const TRACES = [
-  { time: '会话时间', question: '问题记录', type: '方法论讲解', source: '课程 / 数据页 / 已核对内容' },
-  { time: '会话时间', question: '问题记录', type: '数据口径解释', source: '课程 / 数据页 / 已核对内容' },
-];
+interface QaTrace {
+  trace_id: number;
+  created_at: string;
+  question: string;
+  answer_type: string;
+  citation: string | null;
+  ai_generated: boolean;
+  experiment_channel: boolean;
+}
+
 
 export default function ReviewPage() {
   const [outputs, setOutputs] = useState<ReviewOutput[]>([]);
@@ -40,17 +46,20 @@ export default function ReviewPage() {
   const [activeLevel, setActiveLevel] = useState(1);
   const [content, setContent] = useState('');
   const [relatedTarget, setRelatedTarget] = useState('');
+  const [traces, setTraces] = useState<QaTrace[]>([]);
 
   const loadData = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      const [list, step] = await Promise.all([
+      const [list, step, traceList] = await Promise.all([
         apiFetch<ReviewOutput[]>('/review/outputs'),
         apiFetch<StepInfo>('/course/step'),
+        apiFetch<QaTrace[]>('/assistant/traces'),
       ]);
       setOutputs(list);
       setProgress(step);
+      setTraces(traceList);
     } catch {
       setError('复盘数据加载失败，请稍后重试');
     } finally {
@@ -240,18 +249,38 @@ export default function ReviewPage() {
                 </tr>
               </thead>
               <tbody>
-                {TRACES.map((trace, index) => (
-                  <tr key={index} className="border-t border-line bg-white text-ink-main">
-                    <td className="px-3 py-3">{trace.time}</td>
-                    <td className="px-3 py-3">{trace.question}</td>
-                    <td className="px-3 py-3">{trace.type}</td>
+                {traces.length === 0 ? (
+                  <tr className="border-t border-line bg-white">
+                    <td colSpan={3} className="px-3 py-3 text-ink-sub">
+                      暂无问答留痕，可在右下角助教入口提问。
+                    </td>
                   </tr>
-                ))}
+                ) : (
+                  traces.map((trace) => (
+                    <tr key={trace.trace_id} className="border-t border-line bg-white text-ink-main">
+                      <td className="px-3 py-3 align-top">{trace.created_at}</td>
+                      <td className="px-3 py-3 align-top">
+                        {trace.question}
+                        {trace.citation && (
+                          <span className="mt-1 block text-[12px] text-ink-sub">
+                            引用出处：{trace.citation}
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-3 py-3 align-top">
+                        {trace.answer_type}
+                        {trace.ai_generated && (
+                          <span className="mt-1 block text-[12px] text-ink-sub">AI 生成</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
           <p className="mt-3 text-[13px] leading-6 text-ink-sub">
-            每条留痕带引用出处：{TRACES[0].source}；内容由 AI 生成时会显式标注。留痕展示待 M4 助教接入。
+            按登录账号分别保存，仅展示最近 50 条；回答附引用出处、AI 生成标识与免责说明，实验通道默认关闭。
           </p>
         </article>
       </section>
