@@ -15,30 +15,37 @@ python3 -m venv .venv
 
 前端开发服务固定 5180，`web/vite.config.ts` 的 `server.proxy` 把 `/api` 转发到 `127.0.0.1:5181`，浏览器只与 5180 同源交互。
 
-依赖只有 `fastapi` 与 `uvicorn[standard]`（开源自费）；SQLite 用 Python 标准库 `sqlite3`。本机全局 pip 镜像是公司提供的 `mirrors.tencent.com`，**本项目不使用**，安装时用 `--index-url https://pypi.org/simple` 显式指定官方源。
+依赖写在 `requirements.txt`：`fastapi` 与 `uvicorn[standard]` 承担 Web API，`akshare>=1.20.94,<2.0`（MIT）承担行情取数并随附 pandas 等传递依赖；SQLite 用 Python 标准库 `sqlite3`。本机全局 pip 镜像是公司提供的 `mirrors.tencent.com`，**本项目不使用**，安装时用 `--index-url https://pypi.org/simple` 显式指定官方源。AkShare 要求 Python ≥ 3.11.5（当前 `.venv` 为 3.11.6）；官方项目概览声明数据来自公开数据源、**仅用于学术研究且商用风险自负**，即代码许可与数据授权分离（技术文档 6.2）。
 
 ## 目录
 
 ```
 server/
 ├── app/
-│   ├── config.py        # 库文件路径、端口、cookie 名称；不含密钥
-│   ├── db.py            # 连接助手，仅开启 PRAGMA foreign_keys = ON
-│   ├── utils.py         # 公共时间工具：now_text / later_text（ISO8601 UTC）
-│   ├── main.py          # FastAPI 应用、/api/health 与路由挂载
-│   ├── auth.py          # /api/login、/api/auth/me、/api/logout
-│   ├── course.py        # /api/course/step、/api/course/answer
-│   └── review.py        # /api/review/outputs 系列
+│   ├── main.py                   # FastAPI 应用、/api/health 与路由挂载
+│   ├── api/                      # 接口声明集中
+│   │   ├── auth.py               # /api/login、/api/auth/me、/api/logout
+│   │   ├── course.py             # /api/course/step、/api/course/answer
+│   │   └── review.py             # /api/review/outputs 系列
+│   ├── core/                     # 工具函数与基础设施集中
+│   │   ├── config.py             # 库文件路径、端口、cookie 名称；不含密钥
+│   │   ├── db.py                 # 连接助手，仅开启 PRAGMA foreign_keys = ON
+│   │   ├── utils.py              # 公共时间工具：now_text / later_text（ISO8601 UTC）
+│   │   └── security.py           # token_hash / verify_password / current_account
+│   └── collection/               # 采集 agent 的业务实现：执行器与后续 provider（逐步实现）
 ├── db/
 │   ├── init_db.py                # accounts / login_sessions
 │   ├── create_account.py         # 内置账号初始化：带盐 scrypt 哈希
 │   ├── init_course_steps.py      # course_steps + 4 行课程内容
 │   ├── init_learning_progress.py # learning_progress
-│   └── init_review_outputs.py    # review_outputs + 按账号/层级索引
+│   ├── init_review_outputs.py    # review_outputs + 按账号/层级索引
+│   └── init_workflows.py         # workflow_definitions / workflow_runs / workflow_run_steps
 ├── data/                # SQLite 单文件目录，已被 .gitignore 忽略
 ├── requirements.txt
 └── .gitignore
 ```
+
+结构约定：按技术职责分层。`app/` 根只放 `main.py` 与 `__init__.py`；**接口声明全部进 `api/`**，**工具函数与基础设施全部进 `core/`**，采集 agent 的业务实现放 `collection/`；`db/` 只放初始化脚本。接口依赖 `..core.db` / `..core.utils` / `..core.security`，`current_account` 由 `core/security.py` 提供；新增接口不再新建业务目录，直接加 `api/` 下的模块并在 `main.py` 挂载。
 
 `INVEST_EDU_DB_PATH` 可覆盖库文件路径；默认 `server/data/invest-edu.sqlite`。
 
@@ -50,9 +57,10 @@ server/
 .venv/bin/python -m db.init_course_steps
 .venv/bin/python -m db.init_learning_progress
 .venv/bin/python -m db.init_review_outputs
+.venv/bin/python -m db.init_workflows
 ```
 
-`db.py` 不含建表语句，健康检查不访问数据库；仓库不预置库文件或账号数据，`data/` 已被 `.gitignore` 忽略。
+`core/db.py` 不含建表语句，健康检查不访问数据库；仓库不预置库文件或账号数据，`data/` 已被 `.gitignore` 忽略。
 
 ## 接口
 
@@ -128,16 +136,17 @@ erDiagram
 - `review_outputs` 按账号隔离，`idx_review_outputs_account(account_id, level)` 服务于按层级回看；`related_target` 可空且只用于自选池记录。
 - 业务数据按 `account_id` 隔离；实验通道记录（`self_only` 时才有）不进默认通道。
 
-### 后续规划：RAG 派生索引（未建表）
+### RAG 派生索引（结构已建，向量与检索待实现）
 
-按已定的存储分层，助教 RAG 不做第二个数据库，复用同一份内容源，在同一 SQLite 文件里新增两张**派生表**：
+按已定的存储分层，助教 RAG 不做第二个数据库，复用同一份内容源，在同一 SQLite 文件里的两张**派生表**：
 
-- `content_chunks`：块文本、来源类型、来源 id、出处、授权核验状态。
-- `content_embeddings`：块 id、向量、embedding 模型与版本。
+- `content_chunks`：来源类型、来源 id、出处、授权核验状态、创建时间；**只做定位，不存正文**（与「索引不复制正文」口径一致，原先记录的「块文本」已修订）。
+- `content_embeddings`：块 id、向量（第一版可空）、embedding 模型与版本、创建时间；模型与维度待单独定。
 
-索引只保存"怎么找到内容源"，不复制正文，可由 `course_steps`、已核对内容、带三个留痕字段的数值实体重建；检索范围限定在自有存储与已核对课程内容（技术文档 8 章），回答附出处、AI 生成标识、免责并写入问答留痕。该设计属 M4 助教模块的第 0 步，**目前未建表**，上图不含它们。
+索引只保存"怎么找到内容源"，不复制正文，可由 `course_steps`、已核对内容、带三个留痕字段的数值实体与 `content_summaries` 重建；检索范围限定在自有存储与已核对课程内容（技术文档 8 章），回答附出处、AI 生成标识、免责并写入问答留痕。两张表属 M4 助教模块第 0 步，**已建结构、未写向量，检索链路未实现**，上图不含它们。
 
 ## 未实现（后续模块）
 
-- 后续：M2 数据与口径、M3 采集调度、M4 助教问答（含上述 RAG）、M6 规则层留痕与边界拦截（含问答留痕展示）、M7 实验通道（默认 `off`、界面无入口）。
-- 未定案议题：采集侧可配置 workflow / 行情监控 agent，见 `docs/采集架构设想.md`（7 项待决问题）。
+- 已实现：采集 agent 第一版（流程定义 / 运行记录 / 节点状态三张表、解释型执行器、provider 抽象与 AkShare 接入、数值实体三留痕字段、失败分类与换源、重试降频、手动与定时触发入口、前端三视图），见 `docs/采集agent设计说明.md` 与 `docs/采集架构调研.md`。
+- 后续：M2 数据与口径、M4 助教问答（含上述 RAG）、M6 规则层留痕与边界拦截（含问答留痕展示）、M7 实验通道（默认 `off`、界面无入口）；采集侧第 6 步「总结汇总 + 派生表」待做。
+- 未定案议题：cron 配置、交易日日历实体、模型调用预算与缓存、embedding 模型与索引重建，见 `docs/采集架构设想.md`（7 项待决问题）与 `docs/采集agent设计说明.md` 第 6 节。

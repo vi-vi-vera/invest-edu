@@ -1,4 +1,4 @@
-from app.db import get_connection
+from app.core.db import get_connection
 
 create_table_sql = """
 CREATE TABLE IF NOT EXISTS review_outputs (

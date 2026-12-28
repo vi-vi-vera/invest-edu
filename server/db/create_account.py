@@ -2,7 +2,7 @@ import getpass
 import hashlib
 import secrets
 
-from app.db import get_connection
+from app.core.db import get_connection
 
 N = 16384
 R = 8

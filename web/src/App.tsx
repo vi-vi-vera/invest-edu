@@ -8,6 +8,8 @@ const HomePage = lazy(() => import('./pages/HomePage'));
 const CoursePage = lazy(() => import('./pages/CoursePage'));
 const DataPage = lazy(() => import('./pages/DataPage'));
 const ReviewPage = lazy(() => import('./pages/ReviewPage'));
+const CollectionPage = lazy(() => import('./pages/CollectionPage'));
+
 
 function RequireSession() {
   const [state,setState] = useState<'loading'|'ok'|'no'>('loading')
@@ -43,6 +45,7 @@ export default function App() {
             <Route path="/" element={<HomePage />} />
             <Route path="/course" element={<CoursePage />} />
             <Route path="/data" element={<DataPage />} />
+            <Route path="data/collection" element={<CollectionPage />} />
             <Route path="/review" element={<ReviewPage />} />
           </Route>
         </Route>

@@ -1,5 +1,5 @@
 import json
-from app.db import get_connection
+from app.core.db import get_connection
 
 create_sql = """
 CREATE TABLE IF NOT EXISTS course_steps (

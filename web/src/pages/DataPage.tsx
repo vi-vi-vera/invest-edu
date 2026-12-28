@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { ChevronDown, Database } from 'lucide-react';
 import { Line, LineChart, ResponsiveContainer, Tooltip } from 'recharts';
+import { Link } from 'react-router-dom';
+
 
 const SHAPE = [
   { step: 1, value: 12 },
@@ -84,6 +86,8 @@ export default function DataPage() {
       </section>
 
       <p className="text-[13px] text-ink-sub">看不懂某个口径，点右下角悬浮入口唤起投教助教；本页不提供买卖时机或具体标的结论。</p>
+      <Link to="/data/collection" className="ghost-button inline-flex">采集流程</Link>
+
     </div>
   );
 }
