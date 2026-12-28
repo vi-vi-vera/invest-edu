@@ -7,6 +7,8 @@ import {
 } from 'react';
 import { Bot, Grip, Send, X } from 'lucide-react';
 import { apiFetch } from '../api/request';
+import { ASSISTANT_ASK_EVENT, type AssistantAskDetail } from '../constants/assistant';
+
 
 
 interface Offset {
@@ -36,7 +38,6 @@ const ERROR_NOTE = '请求失败，请稍后再试。';
 
 const POSITION_KEY = 'invest-edu.assistant-position';
 const DEFAULT_OFFSET: Offset = { right: 24, bottom: 88 };
-const FRAME_NOTE = '框架阶段只展示界面结构，模型服务与拒答模板待接入。';
 
 function readPosition(): Offset {
   const raw = window.localStorage.getItem(POSITION_KEY);
@@ -55,6 +56,8 @@ export default function FloatingAssistant() {
   const [sending, setSending] = useState(false);
 
   const dragRef = useRef<{ startX: number; startY: number; origin: Offset; moved: boolean } | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
 
   useEffect(() => {
     const handleMove = (event: PointerEvent) => {
@@ -80,6 +83,20 @@ export default function FloatingAssistant() {
       window.removeEventListener('pointerup', handleUp);
     };
   }, []);
+
+  useEffect(() => {
+    const handleAsk = (event: Event) => {
+      const detail = (event as CustomEvent<AssistantAskDetail>).detail;
+      const question = detail?.question?.trim();
+      if (!question) return;
+      setOpen(true);
+      setDraft(question);
+      window.setTimeout(() => inputRef.current?.focus(), 0);
+    };
+    window.addEventListener(ASSISTANT_ASK_EVENT, handleAsk);
+    return () => window.removeEventListener(ASSISTANT_ASK_EVENT, handleAsk);
+  }, []);
+
 
   const startDrag = (event: ReactPointerEvent<HTMLButtonElement>) => {
     dragRef.current = {
@@ -240,6 +257,7 @@ export default function FloatingAssistant() {
                 placeholder="输入消息，Enter 发送，Shift+Enter 换行"
                 aria-label="向投教助教输入消息"
                 className="field-input flex-1 text-[14px]"
+                ref={inputRef}
               />
               <button
                 type="button"

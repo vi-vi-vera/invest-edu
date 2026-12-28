@@ -3,6 +3,7 @@ import { ChevronDown, Database } from 'lucide-react';
 import { Line, LineChart, ResponsiveContainer, Tooltip } from 'recharts';
 import { Link } from 'react-router-dom';
 import { apiFetch } from '../api/request';
+import { ASSISTANT_ASK_EVENT, type AssistantAskDetail } from '../constants/assistant';
 
 interface Quote {
   id: number;
@@ -45,6 +46,17 @@ function formatValue(value: number | null): string {
   if (value == null) return '暂无数据';
   return value.toLocaleString('zh-CN', { maximumFractionDigits: 2 });
 }
+
+const ASK_QUESTION = '这个指标什么意思、什么行业不适用';
+
+function askAssistant() {
+  window.dispatchEvent(
+    new CustomEvent<AssistantAskDetail>(ASSISTANT_ASK_EVENT, {
+      detail: { question: ASK_QUESTION },
+    }),
+  );
+}
+
 
 export default function DataPage() {
   const [codes, setCodes] = useState<string[]>([]);
@@ -186,8 +198,16 @@ export default function DataPage() {
         ))}
       </section>
 
-      <p className="text-[13px] text-ink-sub">看不懂某个口径，点右下角悬浮入口唤起投教助教；本页不提供买卖时机或具体标的结论。</p>
+      <button
+        type="button"
+        onClick={askAssistant}
+        className="ghost-button cursor-pointer"
+      >
+        唤起助教：这个指标什么意思、什么行业不适用
+      </button>
+      <p className="text-[13px] text-ink-sub">看不懂某个口径，点上方按钮或右下角悬浮入口唤起投教助教；本页不提供买卖时机或具体标的结论。</p>
       <Link to="/data/collection" className="ghost-button inline-flex">采集流程</Link>
+
     </div>
   );
 }
