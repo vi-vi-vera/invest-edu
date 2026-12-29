@@ -31,7 +31,7 @@ server/
 │   │   ├── assistant.py          # /api/assistant/ask、/api/assistant/traces
 │   │   └── data.py               # /api/data/quotes
 │   ├── core/                     # 工具函数与基础设施集中
-│   │   ├── config.py             # 库文件路径、端口、cookie 名称；不含密钥
+│   │   ├── config.py             # 库文件路径、端口、cookie 名称、休市日与数据源冷却/缓存配置；不含密钥
 │   │   ├── db.py                 # 连接助手，仅开启 PRAGMA foreign_keys = ON
 │   │   ├── utils.py              # 公共时间工具：now_text / later_text（ISO8601 UTC）
 │   │   ├── security.py           # token_hash / verify_password / current_account
@@ -41,6 +41,8 @@ server/
 │   ├── collection/               # 采集 agent 业务实现
 │   │   ├── engine.py             # 解释型执行器、运行记录与节点状态
 │   │   ├── providers.py          # provider 抽象、AkShare 接入、失败分类与换源
+│   │   ├── calendar.py           # 定时触发前的轻量交易日历判断
+│   │   ├── source_chain.py       # 主源→备源自动切换、限流冷却与响应缓存
 │   │   └── summary.py            # 占位总结节点与 content_summaries 产物
 ├── db/
 │   ├── init_db.py                # accounts / login_sessions
@@ -54,6 +56,7 @@ server/
 │   ├── init_review_outputs.py    # review_outputs + 按账号/层级索引
 │   ├── init_workflows.py         # workflow_definitions / workflow_runs / workflow_run_steps
 │   ├── init_daily_quotes.py      # daily_quotes（数值实体三留痕字段）
+│   ├── init_collection_snapshots.py # collection_snapshots（每次采集的标的台账）
 │   ├── init_content_summaries.py # content_summaries（AI 总结产物）
 │   ├── init_rag_index.py         # content_chunks / content_embeddings（派生索引）
 │   ├── init_qa_traces.py         # qa_traces（问答留痕）
@@ -81,12 +84,13 @@ server/
 .venv/bin/python -m db.init_review_outputs
 .venv/bin/python -m db.init_workflows
 .venv/bin/python -m db.init_daily_quotes
+.venv/bin/python -m db.init_collection_snapshots
 .venv/bin/python -m db.init_content_summaries
 .venv/bin/python -m db.init_rag_index
 .venv/bin/python -m db.init_qa_traces
 ```
 
-定时触发单独用 `.venv/bin/python -m db.run_scheduled`：跑完即退出、不常驻；cron 配置尚未做。
+定时触发单独用 `.venv/bin/python -m db.run_scheduled`：跑完即退出、不常驻；cron 配置尚未做。触发前先判周末与 `INVEST_EDU_HOLIDAYS`（YYYYMMDD、逗号分隔）里配置的休市日，非交易日直接退出、不生成运行记录；交易所公布安排需自行配置，代码里不硬编码猜测值。
 
 `core/db.py` 不含建表语句，健康检查不访问数据库；仓库不预置库文件或账号数据，`data/` 已被 `.gitignore` 忽略。
 
@@ -106,8 +110,11 @@ server/
 | `POST /api/review/outputs/{output_id}/reviewed` | 标记已回看；`WHERE id = ? AND account_id = ?` 保证按账号隔离，越权返回 404 |
 | `GET /api/collection/workflows` | 返回流程定义列表（含 `definition_json`、触发类型、启用状态） |
 | `POST /api/collection/workflows` | 新建流程定义；流程名非空且不可重名，节点列表存成 `{"nodes": [...]}` |
+| `PUT /api/collection/workflows/{workflow_id}` | 更新已有流程定义的名称、触发方式、节点列表与启用状态；流程不存在 404，名称为空 / 与别的流程重名 / 触发方式不在 manual·schedule·subscription / `enabled` 非 0·1 均 400；`created_at` 不动、`updated_at` 刷新，不传 `enabled` 时保持原值 |
+| `PUT /api/collection/workflows/{workflow_id}/enabled` | 只改启用状态，请求体仅 `enabled`（0/1）；流程不存在 404、值非法 400；不动名称 / 定义 / 触发方式 / 创建时间，只刷新 `updated_at`，不触发运行 |
 | `GET /api/collection/runs` | 按运行 id 倒序返回运行记录，可按 `workflow_id` 过滤、`limit` 限 1-100 |
 | `GET /api/collection/runs/{run_id}/steps` | 按 `step_index` 返回该次运行的节点状态、provider 与失败原因 |
+| `GET /api/collection/runs/{run_id}/snapshots` | 按代码返回该次运行的采集台账：本次条数、与库里已有数据比的新增 / 有变化 / 没变条数、最新交易日、来源与口径；旧运行返回空列表 |
 | `POST /api/collection/workflows/{workflow_id}/run` | 手动触发一次执行，返回 `run_id`；流程不存在或停用返回 400 |
 | `POST /api/assistant/ask` | 先 `current_account` 与边界拦截，再走非向量检索组装回答；返回回答类型、正文、引用出处、AI 生成标识、免责与 `retrieved`，并写一条 `qa_traces` |
 | `GET /api/assistant/traces` | 按账号隔离返回最近 50 条问答留痕（时间、问题、回答类型、引用出处、AI 生成标识、实验通道状态），**不返回回答正文** |
@@ -117,7 +124,7 @@ server/
 
 ## 数据库结构
 
-单文件 `data/invest-edu.sqlite`，当前已落地 13 张业务表（另有 SQLite 内部的 `sqlite_sequence`）。下图是账号、课程与复盘相关的 5 张基础表，采集与 RAG 相关的表见后文：
+单文件 `data/invest-edu.sqlite`，当前已落地 14 张业务表（另有 SQLite 内部的 `sqlite_sequence`）。下图是账号、课程与复盘相关的 5 张基础表，采集与 RAG 相关的表见后文：
 
 ```mermaid
 erDiagram
@@ -187,15 +194,21 @@ erDiagram
 
 索引只保存"怎么找到内容源"，不复制正文，可由 `course_steps`、已核对内容、带三个留痕字段的数值实体与 `content_summaries` 重建；检索范围限定在自有存储与已核对课程内容（技术文档 8 章），回答附出处、AI 生成标识、免责并写入问答留痕。2026-12-28 已实现**非向量版**检索链路（`content_chunks` 定位 → 回内容源取正文与出处）与「我的与复盘」留痕回看；向量检索与 `content_embeddings` 写入仍待定，上图不含这些表。
 
-采集侧另有 `workflow_definitions` / `workflow_runs` / `workflow_run_steps` 三张表：流程定义是数据（`definition_json`），运行记录与节点状态分别留痕；`workflow_runs.id` 与 `content_summaries.run_id` 关联总结产物。
+采集侧另有 `workflow_definitions` / `workflow_runs` / `workflow_run_steps` 三张表：流程定义是数据（`definition_json`），运行记录与节点状态分别留痕；`workflow_runs.id` 与 `content_summaries.run_id` 关联总结产物。`collection_snapshots` 是每次采集按 `(run_id, code)` 的台账，记本次条数、新增 / 变化 / 未变、最新交易日、来源与口径；它不改 `daily_quotes` 的表结构，也不建立行情行到运行记录的直接外键。
 
 ## 实现状态与后续模块
 
 - 已实现：采集 agent 第一版（流程定义 / 运行记录 / 节点状态三张表、解释型执行器、provider 抽象与 AkShare 接入、数值实体三留痕字段、失败分类与换源、重试降频、手动与定时触发入口、前端三视图），见 `docs/采集agent设计说明.md` 与 `docs/采集架构调研.md`。
 - 已实现：第 6 步 6-1～6-5（总结产物 `content_summaries`、占位总结节点与缓存 / 失败分类、两张派生索引表、模型服务只定接口边界）；助教问答 M4 的非向量检索链路与问答留痕展示（6-6a～6-6e，含边界拦截、固定拒答模板、出处与免责、按账号隔离的留痕列表）。
-- 已实现：M2 数据与口径（V3）：`GET /api/data/quotes`、数据页切换器 / 历史收盘价曲线 / 三张指标卡与口径展开、数据正常 / 数据缺失 / 采集失败三类状态与「前往采集流程重试」入口、数据页与全局顶部栏更新时间取自采集运行记录；不补估算值、不造缺失日；数据页「唤起助教」联动（F10）经轻量自定义事件把口径类问题预填进对话浮层，不自动发送、不自动写留痕。见 `docs/采集agent设计说明.md` 9.4、9.5 节。
+- 已实现：M2 数据与口径（V3）：`GET /api/data/quotes`、数据页切换器 / 历史收盘价曲线（交易日横轴、收盘价纵轴刻度与「元」单位、网格与悬停提示）/ 三张指标卡与口径展开、数据正常 / 数据缺失 / 采集失败三类状态与「前往采集流程重试」入口、数据页与全局顶部栏更新时间取自采集运行记录；不补估算值、不造缺失日；数据页「唤起助教」联动（F10）经轻量自定义事件把口径类问题预填进对话浮层，不自动发送、不自动写留痕。见 `docs/采集agent设计说明.md` 9.4、9.5 节。
 - 已实现：课程内容完善（`reading_data` 5 步「看数据与做研究」）：正文与出处只用项目自有文档口径，官方公开投教资料与 GitHub 开源仓库只作事实核对、不入库，`license_checked` 保持 `0`；`GET /api/course/list` 提供课程清单，`course/step` 与 `course/answer` 支持可选 `course_id` 且按 `(account_id, course_id)` 隔离进度，课程页有切换器。来源核实与合规边界见 `docs/课程内容来源调研.md`、`docs/投资策略开源调研.md`。
 - 已实现：投资知识主课 `investment_basics` 6 步（三张报表 / 五类财务分析 / 估值指标口径 / 适用条件与局限 / 风险与分散 / 从数字到方法论），课程页默认显示该课；正文与出处都用自有文档口径 + 通用财务事实的原创表述，`license_checked=0`，`BLOCK_KEYWORDS` 与 V9 词扫描零命中。见 `docs/课程内容来源调研.md` 第 8 节。
 - 已实现：规划课程收尾（`risk_suitability` 4 步「风险测评与适当性」、`financial_statements` 4 步「三表与指标口径」），课程页切换清单与中文名映射同步补齐；开户教程的占位内容也已按产品文档 6.2 的真实顺序替换为 5 步（准备材料 / 身份验证 / 绑卡 / 风险测评问卷 / 提交），每步标注「在真实 App 里对应什么」并配独立判断题，顺序与课程内容实体一致（V2）。现共 5 门课 24 步，正文与出处仍全部用自有文档口径，`license_checked=0`，`BLOCK_KEYWORDS` 与 V9 词扫描零命中；课程默认显示 `investment_basics`，后端默认契约不变。见 `docs/课程内容来源调研.md` 第 4、8 节。
-- 后续：M6 规则层其余留痕与边界拦截、M7 实验通道（默认 `off`、界面无入口）、向量检索与 `content_embeddings` 写入策略。
+- 已实现：采集流程数据整理（2026-12-29）：8 条测试/示意流程定义清理为 1 条参数写全的「A股日线采集与总结」（`akshare` 取数 + 总结汇总，定时触发），连带清理 14 条测试运行记录与 22 条节点状态；保留 RAG 内容源 `content_summaries:1` 依赖的那条成功运行与数值实体，外键完整。备份在 `server/data/workflow_cleanup_backup_20261229.json`（被忽略），口径见 `docs/采集agent设计说明.md` 9.6 节。
+- 已实现：流程编辑（2026-12-29，E1–E3）：`PUT /api/collection/workflows/{workflow_id}` 更新定义，前端流程列表新增「编辑」入口，`WorkflowEditor` 载入现有流程并支持改名称 / 触发方式 / 启用状态（switch 开关，`role="switch"` 且键盘可达）/ 节点类型与节点参数（JSON 框），保存走 `PUT`、新建仍走 `POST`；节点除三个固定字段外的参数原样写回，不丢 `symbol` / 日期 / 复权口径与 `summary` 节点；流程列表的启用状态也是同款 switch，点一下直接走 `PUT /api/collection/workflows/{workflow_id}/enabled` 启停（只改 `enabled`，不提交整包定义、不触发运行）；不提供删除流程接口、编辑不自动触发运行。见 `docs/采集agent设计说明.md` 9.7 节。
+- 已实现：采集标的清单（2026-12-29）：数据源节点支持 `symbols` 代码列表，执行器按清单逐个取数后合并写入 `daily_quotes`，单个 `symbol` 的老定义仍兼容；流程编辑器的数据源节点有「股票代码（多个用逗号分隔）」输入框，数据页切换器按库里 `DISTINCT code` 自动出现多只票。见 `docs/采集agent设计说明.md` 9.8 节。
+- 已实现：定时触发的交易日判断与失败来源留痕（2026-12-29）：`app/collection/calendar.py` 判周末与可配置休市日，`db/run_scheduled.py` 非交易日直接退出且不生成运行记录；两个 AkShare provider 的失败原因补「来源=<接口名>；代码=<股票代码>」，异常分类与重试策略不变。见 `docs/采集agent设计说明.md` 9.9 节。
+- 已实现：每次采集台账（2026-12-29）：新增第 14 张业务表 `collection_snapshots`，`engine.run_source_node` 写 `daily_quotes` 前比对该行是否已存在、数值或来源是否变化，按 `(run_id, code)` 记本次条数、新增 / 有变化 / 没变、最新交易日、来源与口径；`GET /api/collection/runs/{run_id}/snapshots` 供运行详情的「本次采集」视图展示，旧运行返回空列表。见 `docs/采集agent设计说明.md` 9.10 节。
+- 已实现：多源捞数与限流保护（2026-12-29）：新增 `akshare_tx`（腾讯日线，`stock_zh_a_hist_tx`）作生产流程主源，新浪接受无前缀代码，东财退到兜底链最后；`collection/source_chain.py` 按「主源→备源」自动切换，被限流的源冷却 300 秒不再请求上游，同参数响应缓存 300 秒，多标的串行间隔 1 秒（三项可用 `INVEST_EDU_SOURCE_COOLDOWN` / `INVEST_EDU_SOURCE_CACHE_TTL` / `INVEST_EDU_SOURCE_INTERVAL` 覆盖）；`workflow_run_steps.provider` 记实际使用的源，冷却与缓存只存进程内、不落库。见 `docs/采集agent设计说明.md` 9.11 节。
+- 后续：M6 规则层其余留痕与边界拦截、M7 实验通道（默认 `off`、界面无入口）、向量检索与 `content_embeddings` 写入策略；完整交易日日历实体与动态日期区间、cron 配置仍待定案（当前只做周末 + 可配置休市日的轻量判断）。
 - 未定案议题：cron 配置、交易日日历实体、自费模型服务接入与预算数值、embedding 模型与维度、索引重建，见 `docs/采集架构设想.md`（7 项待决问题）与 `docs/采集agent设计说明.md` 第 9 节。

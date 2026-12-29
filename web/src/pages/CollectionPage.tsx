@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiFetch } from '../api/request';
+import EnabledSwitch from '../components/EnabledSwitch';
 import WorkflowEditor from '../components/WorkflowEditor';
 
 
@@ -37,6 +38,20 @@ interface RunStep {
   finished_at: string | null;
 }
 
+interface Snapshot {
+  id: number;
+  run_id: number;
+  code: string;
+  rows_total: number;
+  inserted: number;
+  updated: number;
+  unchanged: number;
+  last_trade_date: string | null;
+  source: string;
+  caliber: string;
+  created_at: string;
+}
+
 const TRIGGER_LABELS: Record<string, string> = {
   manual: '手动',
   schedule: '定时',
@@ -61,7 +76,11 @@ export default function CollectionPage() {
   const [selectedRunId, setSelectedRunId] = useState<number | null>(null);
   const [steps, setSteps] = useState<RunStep[]>([]);
   const [stepsState, setStepsState] = useState<'idle' | 'loading' | 'ok' | 'error'>('idle');
+  const [snapshots, setSnapshots] = useState<Snapshot[]>([]);
+  const [snapshotsState, setSnapshotsState] = useState<'idle' | 'loading' | 'ok' | 'error'>('idle');
   const [actionMessage, setActionMessage] = useState('');
+  const [editingWorkflow, setEditingWorkflow] = useState<Workflow | null>(null);
+  const [togglingId, setTogglingId] = useState<number | null>(null);
 
   useEffect(() => {
     apiFetch<Workflow[]>('/collection/workflows')
@@ -78,6 +97,8 @@ export default function CollectionPage() {
   const loadRuns = useCallback(async (id: number) => {
     setRunsState('loading');
     setSteps([]);
+    setSnapshots([]);
+    setSnapshotsState('idle');
     setSelectedRunId(null);
     try {
       const rows = await apiFetch<Run[]>(`/collection/runs?workflow_id=${id}`);
@@ -96,15 +117,28 @@ export default function CollectionPage() {
     void loadRuns(id);
   };
 
+  const openEdit = (flow: Workflow) => {
+    setEditingWorkflow(flow);
+    setView('edit');
+    setActionMessage('');
+  };
+
   const loadSteps = async (runId: number) => {
     setSelectedRunId(runId);
     setStepsState('loading');
+    setSnapshotsState('loading');
     try {
-      const rows = await apiFetch<RunStep[]>(`/collection/runs/${runId}/steps`);
-      setSteps(rows);
+      const [stepRows, snapshotRows] = await Promise.all([
+        apiFetch<RunStep[]>(`/collection/runs/${runId}/steps`),
+        apiFetch<Snapshot[]>(`/collection/runs/${runId}/snapshots`),
+      ]);
+      setSteps(stepRows);
+      setSnapshots(snapshotRows);
       setStepsState('ok');
+      setSnapshotsState('ok');
     } catch (err: unknown) {
       setStepsState('error');
+      setSnapshotsState('error');
       setRunsMessage(errorMessage(err));
     }
   };
@@ -119,6 +153,25 @@ export default function CollectionPage() {
       if (view === 'runs' && selectedId === id) await loadRuns(id);
     } catch (err: unknown) {
       setActionMessage(`触发失败：${errorMessage(err)}`);
+    }
+  };
+
+  const toggleEnabled = async (flow: Workflow) => {
+    if (togglingId !== null) return;
+    const next = flow.enabled === 1 ? 0 : 1;
+    setTogglingId(flow.id);
+    setActionMessage('正在更新启用状态…');
+    try {
+      await apiFetch<{ id: number; enabled: number }>(`/collection/workflows/${flow.id}/enabled`, {
+        method: 'PUT',
+        body: JSON.stringify({ enabled: next }),
+      });
+      setWorkflows(await apiFetch<Workflow[]>('/collection/workflows'));
+      setActionMessage(`已${next === 1 ? '启用' : '停用'}流程：${flow.name}`);
+    } catch (err: unknown) {
+      setActionMessage(`启用状态更新失败：${errorMessage(err)}`);
+    } finally {
+      setTogglingId(null);
     }
   };
 
@@ -145,7 +198,7 @@ export default function CollectionPage() {
         <button type="button" onClick={() => setView('runs')} className={view === 'runs' ? 'primary-button' : 'ghost-button'}>
           运行详情
         </button>
-        <button type="button" onClick={() => setView('edit')} className={view === 'edit' ? 'primary-button' : 'ghost-button'}>
+        <button type="button" onClick={() => { setEditingWorkflow(null); setView('edit'); }} className={view === 'edit' ? 'primary-button' : 'ghost-button'}>
           流程编辑
         </button>
 
@@ -167,9 +220,15 @@ export default function CollectionPage() {
                 <article key={flow.id} className="rounded-panel border border-line p-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <span className="text-[16px] font-medium text-ink-main">{flow.name}</span>
-                    <span className="rounded-lg border border-line bg-surface-soft px-3 py-1 text-[13px] text-brand-mid">
-                      {flow.enabled === 1 ? '启用' : '停用'}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <EnabledSwitch
+                        enabled={flow.enabled}
+                        label={`${flow.name} 启用状态`}
+                        disabled={togglingId !== null}
+                        onChange={() => void toggleEnabled(flow)}
+                      />
+                      <span className="text-[13px] text-brand-mid">{flow.enabled === 1 ? '启用' : '停用'}</span>
+                    </div>
                   </div>
                   <p className="mt-2 text-[13px] text-ink-sub">
                     触发方式：{TRIGGER_LABELS[flow.trigger_type] ?? '示意'} · 创建时间：{flow.created_at}
@@ -177,6 +236,7 @@ export default function CollectionPage() {
                   <div className="mt-4 flex flex-wrap gap-3">
                     <button type="button" onClick={() => void runOnce(flow.id)} className="ghost-button">试跑</button>
                     <button type="button" onClick={() => openRuns(flow.id)} className="ghost-button">查看运行</button>
+                    <button type="button" onClick={() => openEdit(flow)} className="ghost-button">编辑</button>
                   </div>
                 </article>
               ))}
@@ -252,14 +312,44 @@ export default function CollectionPage() {
               </div>
             )}
           </section>
+
+          <section className="glass-panel p-5 md:p-7">
+            <h2 className="section-subtitle">本次采集</h2>
+            {selectedRunId === null && <p className="mt-4 text-[13px] text-ink-sub">点一条运行记录看这次抓了什么。</p>}
+            {snapshotsState === 'loading' && <p className="mt-4 text-[13px] text-ink-sub">正在加载采集台账…</p>}
+            {snapshotsState === 'error' && <p className="mt-4 text-[13px] text-state-error">加载失败：{runsMessage}</p>}
+            {snapshotsState === 'ok' && snapshots.length === 0 && (
+              <p className="mt-4 text-[13px] text-ink-sub">这次没有采集台账（旧运行或没取到数据）。</p>
+            )}
+            {snapshotsState === 'ok' && snapshots.length > 0 && (
+              <div className="mt-5 space-y-3">
+                {snapshots.map((item) => (
+                  <article key={item.id} className="rounded-panel border border-line p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <span className="text-[16px] font-medium text-ink-main">{item.code}</span>
+                      <span className="text-[13px] text-brand-mid">共 {item.rows_total} 条</span>
+                    </div>
+                    <p className="mt-2 text-[13px] text-ink-sub">
+                      最新交易日：{item.last_trade_date ?? '无'} · 来源：{item.source} · 口径：{item.caliber}
+                    </p>
+                    <p className="mt-1 text-[13px] text-ink-sub">
+                      和上次比：新增 {item.inserted} 条 · 有变化 {item.updated} 条 · 没变 {item.unchanged} 条
+                    </p>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
         </>
       )}
 
       {view === 'edit' && (
         <WorkflowEditor
-            onSaved={() => {
-                void apiFetch<Workflow[]>('/collection/workflows').then(setWorkflows);
-            }}
+          editing={editingWorkflow}
+          onSaved={() => {
+            void apiFetch<Workflow[]>('/collection/workflows').then(setWorkflows);
+          }}
+          onDone={() => setEditingWorkflow(null)}
         />
       )}
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ChevronDown, Database } from 'lucide-react';
-import { Line, LineChart, ResponsiveContainer, Tooltip } from 'recharts';
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Link } from 'react-router-dom';
 import { apiFetch } from '../api/request';
 import { ASSISTANT_ASK_EVENT, type AssistantAskDetail } from '../constants/assistant';
@@ -154,14 +154,34 @@ export default function DataPage() {
           <>
             <div className="mt-5 h-[220px] w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={quotes}>
-                  <Tooltip content={() => null} />
+                <LineChart data={quotes} margin={{ top: 24, right: 16, bottom: 8, left: 8 }}>
+                  <CartesianGrid stroke="#D6E3E9" strokeDasharray="4 4" vertical={false} />
+                  <XAxis
+                    dataKey="trade_date"
+                    tickFormatter={(value: string) => `${value.slice(4, 6)}-${value.slice(6, 8)}`}
+                    tick={{ fontSize: 12, fill: '#5A6B78' }}
+                    stroke="#D6E3E9"
+                    minTickGap={24}
+                  />
+                  <YAxis
+                    domain={['auto', 'auto']}
+                    tickFormatter={(value: number) => formatValue(value)}
+                    tick={{ fontSize: 12, fill: '#5A6B78' }}
+                    stroke="#D6E3E9"
+                    width={52}
+                    label={{ value: '元', position: 'top', offset: 10, style: { fontSize: 12, fill: '#5A6B78' } }}
+                  />
+                  <Tooltip
+                    formatter={(value: number | string) => [typeof value === 'number' ? `${formatValue(value)} 元` : String(value), '收盘价']}
+                    labelFormatter={(label) => `交易日 ${label}`}
+                    contentStyle={{ borderRadius: 12, border: '1px solid #D6E3E9', fontSize: 13 }}
+                  />
                   <Line type="monotone" dataKey="close" stroke="#2FA6A0" strokeWidth={2.5} dot={{ r: 3, fill: '#2FA6A0' }} />
                 </LineChart>
               </ResponsiveContainer>
             </div>
             <p className="mt-2 text-[13px] text-ink-sub">
-              曲线取自自有库历史收盘价，共 {quotes.length} 条记录；仅作信息汇总，不构成投资建议。
+              横轴为交易日、纵轴为收盘价（元/股）；曲线取自自有库历史收盘价，共 {quotes.length} 条记录；仅作信息汇总，不构成投资建议。
             </p>
           </>
         ) : (

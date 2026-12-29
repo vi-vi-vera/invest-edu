@@ -192,6 +192,8 @@
 | M2-3 | 缺失与采集失败状态：曲线区留空 + 「暂无数据」与原因，失败色细边框 + 来源 + 重试入口；更新时间改取运行记录 | 三类状态都配文字、不补值；更新时间与库一致 |
 | M2-4 | 验收 V3 与合规口径 | 三留痕字段、缺失/失败按规则、无估算值；实验开关 `off` 且界面无入口；无一键下单 |
 
+2026-12-29 补充：曲线原先只有折线与数据点（`<Tooltip content={() => null} />` 只留下一条悬停竖线），没有 `<XAxis>` / `<YAxis>` / 网格，截图反馈「怎么没有坐标」。现补上交易日横轴（`20261228` 显示成 `12-28`，`minTickGap` 控制标签密度）、收盘价纵轴（`domain=['auto','auto']`、两位小数）、横向虚线网格与显示「交易日 + 收盘价」的悬停提示，图注写明横轴与纵轴含义；只加刻度与提示，不插值、不补估算值、不造缺失日，V3 / V9 口径不变。`npm run build`（`tsc -b && vite build`）通过、`git diff --check` 无输出。随后反馈「纵轴没有单位」：`<YAxis>` 补 `label`（轴顶显示「元」，`margin.top` 调到 24 留空间）、悬停数值带「元」、图注改为「纵轴为收盘价（元/股）」；只标单位，刻度值仍来自库里的 `close`，不换算、不补值。构建与 `git diff --check` 再次通过。
+
 > 2026-12-28 结果：M2-1～M2-4 已实现并验收。OpenAPI 15 条路径；数据页切换器、曲线、三张指标卡与口径展开均由真实接口驱动；三类状态（正常 / 数据缺失 / 采集失败）临时构造验收通过且库已完整恢复；V3 三留痕字段与无估算值、V9 无具体标的结论与收益承诺、V5 免责与 AI 生成标识常驻均通过命令侧核对；构建通过。全局 `TopBar.tsx` 的「数据更新」在 M2-4 接了同一接口，首页摘要卡保留频率描述文案（不矛盾），未引入跨组件共享状态。
 
 > 每一步只引入一个新东西；代码由用户手写，AI 只给参考代码、命令与验收口径。
@@ -211,6 +213,93 @@
 > 2026-12-28 结果：F10-1～F10-3 已实现并验收。事件名 `invest-edu:assistant-ask` 由 `constants/assistant.ts` 单点定义，浮层监听只改 `open` / `draft` 并聚焦输入框，数据页按钮按 8.4 线框文案发事件，事件只预填不自动发送；构建通过。本地纯函数核对：预填问题归「数据口径解释」且带 `content_summaries:1` 与课程出处、免责常驻；禁止类仍归「拒答转方法论」、`retrieved=false`、出处为空。浏览器侧已验一键唤起与预填；追问链路用同一预填问题在命令侧补了一次等价 `POST /api/assistant/ask`（200、数据口径解释、带两处出处与免责），`qa_traces` 6→7 且 `GET /api/assistant/traces` 可读到该条。
 
 > 每一步只引入一个新东西；代码由用户手写，AI 只给参考代码、命令与验收口径。
+
+### 9.6 采集流程数据整理（2026-12-29）
+
+按「实际生产中用不上的流程就删掉」整理 `workflow_definitions` / `workflow_runs` / `workflow_run_steps`。清理前只读盘点：8 条流程定义全部是测试或示意（骨架测试流程、接口测试流程、数值落地测试、重试测试-限流/异常、`ee`、定时流程示意、总结节点测试），没有一条把 `source` 节点的 `symbol` / `start_date` / `end_date` 写全，因此都不能用于实际取数。
+
+| 处理 | 内容 |
+|---|---|
+| 删除 | 7 条测试/示意流程定义、14 条运行记录、22 条节点状态、1 条 `status='failed'` 的总结产物（正文「总结未生成」，不参与检索） |
+| 保留并改造 | 原 id 8 定义改为「A股日线采集与总结」：`source`（`provider=akshare`，参数 `symbol` / `period` / `start_date` / `end_date` / `adjust` 写全）+ `summary`，`trigger_type='schedule'`、`enabled=1`，参数口径来自 `app/collection/providers.py` 的 `akshare_fetch` |
+| 必须保留的依赖链 | `content_summaries:1`（RAG 出处）→ `workflow_runs.id=14` → `workflow_definitions.id=8`；`content_chunks` 唯一一条指向该 summary。外键均为 `ON DELETE NO ACTION`，删掉任一条都会破坏检索链路，故这 1 条运行记录与其 2 条节点状态原样保留，不改写历史 |
+| 未动 | `daily_quotes` 唯一那条 `DEMO-001` 数值实体（数据页与助教口径解释依赖它） |
+
+清理前把 6 张相关表全量导出到 `server/data/workflow_cleanup_backup_20261229.json`（被 `.gitignore` 忽略）作为回滚依据；清理后用 `PRAGMA foreign_key_check` 确认无悬挂外键。结果：流程 8→1、运行 15→1、节点状态 24→2、总结产物 2→1、chunks 1、数值实体 1；`/api/collection/workflows` 只返回生产流程，`/collection/runs` 只返回被依赖的成功运行，定时脚本 `run_scheduled.py` 现在只会查到这一条 `schedule` 流程（**未实际执行**，执行会真实调用 AkShare，当前环境常被限流）；`retrieve()` 仍返回 `content_summaries:1` 出处。
+
+边界说明：流程定义里的 `symbol` 是数据采集参数，不构成标的结论或建议；日期区间是静态节点参数，第一版没有交易日日历实体，动态日期与 cron 配置仍属待定案项。
+
+### 9.7 支持编辑流程（2026-12-29）
+
+**现状核实**：`server/app/api/collection.py` 只有 `POST /collection/workflows` 新建，`GET /collection/workflows` 返回定义列表；`web/src/components/WorkflowEditor.tsx` 只做新建，节点模型 `NodeInput` 仅 `node_type` / `node_name` / `provider`，`NODE_TYPES` 只有 `placeholder` / `source`，保存时 `nodes.map` 也只取这三个字段。当前唯一的生产流程 `definition_json` 含 `symbol` / `period` / `start_date` / `end_date` / `adjust` 和一个 `summary` 节点，**若直接复用该表单保存，参数与总结节点会丢失**。`apiFetch` 支持任意 method（含 `PUT`），`workflow_definitions` 有 `enabled` / `created_at` / `updated_at` 字段可支撑更新。
+
+**边界**：流程定义仍是数据（`definition_json` 存 `{"nodes": [...]}`），不执行代码；更新只改 `name` / `trigger_type` / `nodes` / `enabled`，`created_at` 不动、`updated_at` 更新；不动执行器、provider、运行记录与节点状态；不引入删除流程接口（会牵动 `workflow_runs` / `content_summaries` 外键，见 9.6）；不做拖拽编排、版本历史、草稿态；编辑不自动触发运行。
+
+**拆解**：
+
+| 步 | 内容 |
+|---|---|
+| E1 | 后端加 `PUT /api/collection/workflows/{workflow_id}`：存在性 404、名称非空、改名不与别流程重名 400、触发方式白名单（manual / schedule / subscription）、`enabled` 可选（0/1）；`enabled` 用 `COALESCE(?, enabled)` 保持原值；返回 id 与 name |
+| E2 | 前端：流程列表加「编辑」按钮 → 载入该流程到编辑器；`WorkflowEditor` 增加编辑模式（可选 props `editing` / `onDone`），`NodeInput` 加 `paramText`（JSON 文本）保留节点其余参数并原样写回，`NODE_TYPES` 补 `summary`，节点提供参数 JSON 编辑框，保存走 `PUT`（新建仍走 `POST`），编辑模式用 switch 开关改启用状态（`role="switch"` / `aria-checked`，键盘可聚焦有可见描边），提供「取消编辑」回到新建 |
+| E3 | 验收：未登录 401 / 不存在 404 / 重名 400 / 非法触发方式 400 / 更新后 `created_at` 不变且参数无损；`npm run build`；README 接口表与实现状态段、本节补结果 |
+
+**E1 结果（2026-12-29，命令侧）**：补丁落在 `server/app/api/collection.py`（`PUT /api/collection/workflows/{workflow_id}`），模块可导入，OpenAPI 16 → 17 条路径。用临时会话走真实 HTTP（经 5180 代理）逐项核对：未登录 401；不存在 id 404；空名 400；非法触发方式 400；`enabled=2` 400；改名撞另一流程 400；正常更新 200 且 `created_at` 不变、`updated_at` 刷新、`definition_json` 的 `nodes` 与原值逐字段一致（含 `symbol` / 起止日期 / `qfq` 与 `summary` 节点）；不传 `enabled` 时 `COALESCE` 保持原值；`GET /api/collection/workflows` 读到新名。验收用临时流程、临时会话与字段改动**全部还原**（`workflow_definitions`、`login_sessions`、`sqlite_sequence` 与基线一致）。
+
+**E2 / E3 结果（2026-12-29，命令侧）**：`web/src/components/WorkflowEditor.tsx` 与 `web/src/pages/CollectionPage.tsx` 落地编辑态，前端 `npm run build` 通过（3.66s）、`git diff --check` 无输出；顺手清理了多余空行与缩进。E2-1 曾把启用状态块误插进「触发方式」`<label>` 形成嵌套 label，已移到该 label 之后；标题改为「编辑流程（编号 X）」不含旧名，`onSaved` 只刷新流程列表、不同步 `editing`，避免 `useEffect` 重置把成功提示冲掉。按前端 `nodesFromDefinition` + `save` 的等价逻辑做了一次真实 HTTP 验收：载入再保存的节点与原 `nodes` 逐字段一致；把参数框里 `end_date` 改成 `20261228` 后 `PUT` 返回 200，库里该参数已更新、其余参数与 `summary` 节点无损，`name` / `trigger_type` / `enabled` / `created_at` 不变、`updated_at` 刷新，`GET` 能读到；临时会话与字段改动全部还原。README 接口表与实现状态段已同步。
+
+**启用状态 switch（2026-12-29）**：编辑模式里的启用状态由下拉改为 switch 开关（原生 `button` + `role="switch"` / `aria-checked` / `aria-label`，全局 `:focus-visible` 给可见描边，圆点位移用 `translate-x-1` / `translate-x-6`），`enabled` 仍是 0/1 数字随 `PUT` 提交，保存 payload 不变；`npm run build` 通过（3.60s）、`git diff --check` 无输出，Tailwind 产物里开关用到的样式类均已生成。命令侧按开关关 / 开各提交一次：库与 `GET` 的 `enabled` 分别变 0 再回 1、`nodes` 无损，最后还原。编辑态与流程列表共用 `web/src/components/EnabledSwitch.tsx`（`disabled` 态防重复提交）。
+
+**列表直接启停（2026-12-29）**：流程列表的「启用 / 停用」徽章改为同一个 `EnabledSwitch`，点击直接 `PUT /api/collection/workflows/{workflow_id}/enabled`（请求体仅 `enabled`，0/1），成功后 `GET /collection/workflows` 刷新列表并给「已启用 / 已停用流程」提示；请求中用 `togglingId` 禁用所有开关防重复提交。新增专用端点而不用 E1 的整包 `PUT`，是因为后者要求提交 `name` / `trigger_type` / `nodes`，列表提交整包会覆盖编辑中的流程定义；专用端点只改 `enabled` 与 `updated_at`，不动 `name` / `definition_json` / `trigger_type` / `created_at`，也不触发运行。验收：OpenAPI 17 → 18，未登录 401、不存在 404、`enabled=2` 400、关 / 开各一次 200 且库与 `GET` 的 `enabled` 依次 0 → 1、定义四字段不变、`updated_at` 刷新、`GET /collection/runs` 不受影响；`npm run build` 通过（3.67s）、`git diff --check` 无输出，临时会话与字段改动全部还原。
+
+**后续**：浏览器侧交互（编辑载入、取消编辑、非法 JSON 前端拦截、保存后列表刷新）需人工过一遍；编辑后的流程未自动触发运行，要试跑仍走列表「试跑」。
+
+### 9.8 采集标的清单（2026-12-29）
+
+对应 `docs/采集架构调研.md` 9.2 节的第一步：让采集不再写死一只票。
+
+**改动**：`server/app/collection/engine.py` 的 `run_source_node` 先取 `symbols`（股票代码字符串列表），按清单逐个把 `symbol` 写进节点副本再调 provider，合并结果后一次 UPSERT 写 `daily_quotes`；没有 `symbols` 时退回老的单个 `symbol`，两者都没有时只调一次（placeholder 的 `records` 形态不受影响）。`symbols` 不是非空字符串列表时报「symbols 必须是股票代码字符串列表」，仍走既有失败分类与节点状态留痕。
+`web/src/components/WorkflowEditor.tsx` 给 `source` 节点加「股票代码（多个用逗号分隔）」输入框：载入定义时把 `symbols` / `symbol` 收进该框并从参数 JSON 中剔除，保存时按逗号 / 中文逗号 / 空白切分写成 `symbols`；数据源节点不填代码时前端拦下，其余参数与 `summary` 节点原样保留。
+数据页切换器不用改：`GET /api/data/quotes` 的 `codes` 来自 `daily_quotes` 的 `DISTINCT code`，采集到几只票就出现几只。
+
+**验收（命令侧）**：`npm run build` 通过（3.70s）、`git diff --check` 无输出；用 stub provider + 临时流程跑 `run_workflow`：`symbols=["000001","600519"]` 一次运行写进两只票且节点状态 success，`GET /api/data/quotes` 的 `codes` 出现 `000001` / `600519` / `DEMO-001`；老定义 `symbol="000002"` 仍成功；`symbols` 误传字符串时运行 failed 且失败原因可读。按前端载入 / 保存的等价逻辑核对现有流程：参数框只剩 `period` / `start_date` / `end_date` / `adjust`，代码框显示 `000001`，保存后除 `symbol` → `symbols=["000001"]` 外字段逐项一致、`summary` 节点不变；代码框改成两个代码时 payload 为 `["000001","600519"]`。临时流程、运行记录、节点状态、行情行、临时会话与 `sqlite_sequence` 全部还原。
+
+**后续**：交易日日历、缓存 / 限流与源健康留痕（调研 9.1）、每次采集台账（9.3）尚未做；真实 AkShare 多标的采集需外网可用，并注意公开接口请求频率。
+
+### 9.9 定时触发的交易日判断与失败来源留痕（2026-12-29）
+
+对应 `docs/采集架构调研.md` 9.1 的第二步：抓之前先查交易日、失败时看清来源与原因。
+
+**改动**：新增 `server/app/collection/calendar.py` 的 `skip_reason(day)`，只判周末与配置里明确列出的休市日（`app/core/config.py` 的 `holiday_dates()` 读 `INVEST_EDU_HOLIDAYS`，YYYYMMDD 逗号分隔），不把交易所公布安排硬编码进代码。`server/db/run_scheduled.py` 在查流程列表之前先判断，非交易日打印「跳过定时触发：…（不生成运行记录）」并退出，不写运行记录、不刷新数据页更新时间；手动「试跑」不受影响。
+`server/app/collection/providers.py` 的两个 AkShare provider 在 `SourceError` 文案里补「来源=<接口名>；代码=<股票代码>」，配合 `workflow_run_steps.provider` 与 `failure_reason`，运行详情能看清「用的哪个来源、抓哪只票、为什么失败」；异常类型、`kind` 与重试分类不变。
+
+**验收（命令侧）**：`npm run build` 通过（3.62s）、`compileall` 通过、`git diff --check` 无输出。日历纯函数：2026-12-29（周二）可跑，2026-12-27（周日）返回「周末休市」，配置 `INVEST_EDU_HOLIDAYS=20261229, 20261230` 时返回「交易所休市日」，去掉配置后又可跑。`run_scheduled.main()` 非交易日分支打印跳过且运行记录 / 节点状态 / 数值实体 / 流程定义计数不变；交易日分支用 stub 执行器确认仍会触发（**未真实调用 AkShare**，避免限流与脏运行记录）。用 stub 的 akshare 模块模拟限流，`failure_reason` 为「接口异常/限流: 来源=akshare:stock_zh_a_hist_em:eastmoney；代码=600519；ConnectionError: 模拟限流；…；重试 0 次」，`kind` 仍是「接口异常/限流」。
+
+**边界与后续**：法定休市日需按交易所公布安排配置到 `INVEST_EDU_HOLIDAYS`，未配置时只判周末；完整交易日日历实体、动态日期区间、cron 配置仍是待定案项。缓存 / 限流与源健康留痕（调研 9.1）、每次采集台账（9.3）未做。
+
+### 9.10 每次采集台账（2026-12-29）
+
+对应 `docs/采集架构调研.md` 9.3 的第三步：每次抓完留一条记录，看得到抓了什么、和上次的库内数据比变了没。
+
+**改动**：新增第 14 张业务表 `collection_snapshots`（`server/db/init_collection_snapshots.py`）与初始化命令；`UNIQUE (run_id, code)`，`run_id` 外键指向 `workflow_runs`。`engine.run_source_node` 在 UPSERT `daily_quotes` 之前先按 `(code, trade_date, caliber)` 查已有行，比对 `open` / `high` / `low` / `close` / `volume` / `amount` / `source`，分成新增 / 有变化 / 没变三类；按 `(run_id, code)` 累计条数、最新交易日、来源与口径，多个数据源节点用 `ON CONFLICT` 累加。不改 `daily_quotes` 表结构、不给行情行加 `run_id`，9.6 的外键依赖链保持原样。
+`GET /api/collection/runs/{run_id}/snapshots` 按代码返回台账（登录态）；`web/src/pages/CollectionPage.tsx` 在运行详情新增「本次采集」区，与节点状态一起加载，展示共几条、最新交易日、来源、口径，以及「和上次比：新增 / 有变化 / 没变」；旧运行或没取到数据时显示空态而不是补估算值。
+
+**验收（命令侧）**：`npm run build` 通过（3.65s）、`git diff --check` 无输出、OpenAPI 18 → 19、未登录访问新接口 401。用 stub provider + 临时流程跑两次：第一次两个代码各 `inserted=1`、`updated=0`、`unchanged=0`；第二次把 `000001` 收盘价改掉、给 `600519` 加一个交易日，台账分别为 `updated=1` 与 `inserted=1 / unchanged=1 / rows_total=2`，`last_trade_date` 推进到 20261229；接口读数与库一致，旧运行 `id=14` 返回空列表。临时流程、运行记录、节点状态、行情行、台账行、临时会话与 `sqlite_sequence` 全部还原。
+
+**边界**：「和上次比」是**和库里已有的数值实体行比**，不是和上一次运行的台账行比，也不是行情涨跌结论；台账只记录事实，不产出任何方向性判定。缓存 / 限流、源健康留痕、信号告警与通知通道（调研 9.1 / 9.3）仍未做。
+
+### 9.11 多源捞数与限流保护（2026-12-29）
+
+**起因**：生产流程用 `akshare`（`stock_zh_a_hist_em`，东方财富 push2）试跑时报 `Push2RateLimitError`，上游提示短时间内请求过多、IP 被临时限流，首次约 5 分钟恢复、反复触发可能 40 分钟以上且等待期间不要重复调用。核实 `engine.py` 虽有限流不重试（`RETRY_BY_KIND`），但流程写死单一 provider，**没有自动换源**。核实本机 AkShare 1.20.94 已含 `stock_zh_a_hist_tx`（腾讯日频、需 `sz`/`sh` 前缀、`adjust=qfq`、volume 单位股）与 `stock_zh_a_hist_sina`（doc 注明大量抓取容易封 IP），各探测一次两者均返回 20 天真实数据且数值基本一致。
+
+**改动**：
+- `app/collection/providers.py` 新增 `with_market_prefix`（`000001`→`sz000001`、`600519`→`sh600519`、北交所 `bj`）、`normalize_hist_tx` 与 `akshare_tx_fetch`；腾讯 volume 除以 100 记为「成交量按手」，与东财 / 新浪口径一致，`source` 记为 `akshare:stock_zh_a_hist_tx:tencent`。`akshare_sina_fetch` 也改为自动补前缀，切换备源时能直接复用同一个节点参数。
+- `app/collection/source_chain.py` 的 `fetch_records` 按 `FALLBACKS` 顺序尝试（腾讯→新浪→东财；新浪→腾讯→东财；东财→腾讯→新浪），被限流的源记入进程内冷却，`candidate_providers` 跳过冷却中的源；全部冷却时报「所有候选数据源都在冷却中（近期被限流），本次不请求上游」，不重试、不补假数据。同参数抓取响应按 TTL 复用，命中缓存不发上游请求。
+- `app/core/config.py` 提供 `source_cooldown_seconds` / `source_cache_ttl` / `source_interval_seconds`（默认 300 / 300 / 1 秒，可由 `INVEST_EDU_SOURCE_COOLDOWN`、`INVEST_EDU_SOURCE_CACHE_TTL`、`INVEST_EDU_SOURCE_INTERVAL` 覆盖）；`engine.run_source_node` 多标的仍串行、票与票之间按间隔暂停，成功后返回实际 provider，`run_workflow` 把它写回 `workflow_run_steps.provider`。
+- 生产流程 `id=8` 的 `definition_json` 把 `provider` 由 `akshare` 改为 `akshare_tx`（其余参数与 `created_at` 等字段不变，`updated_at` 刷新）；`web/src/components/WorkflowEditor.tsx` 的数据源下拉补「AkShare 腾讯」并排在主源位置。
+
+**验收**：`npm run build` 通过（3.65s）、`compileall` 通过、`git diff --check` 无输出；前缀换算五例正确，provider 注册顺序为腾讯 / 新浪 / 东财。**验收全程只请求腾讯与新浪，未调用东方财富**：用临时流程（腾讯主源、`symbols=["000001","600519"]`）真实跑 `run_workflow`，运行 success、节点状态 success 且 `provider=akshare_tx`，两只票各写入 20 条 20261201–20261228 的日线，台账两行 `inserted=20`、`source=akshare:stock_zh_a_hist_tx:tencent`、口径「前复权(qfq), 成交量按手」。用 stub 验证换源链：主源抛 `接口异常/限流` 后自动切备源、候选只剩备源（主源冷却）、第二次同参数命中缓存上游调用计数不变、把备源也置冷却后明确抛出「所有候选数据源都在冷却中」。临时流程、运行记录、节点状态、行情行、台账行与 `sqlite_sequence` 全部还原，stub 与缓存/冷却状态已清理。
+
+**边界**：冷却与缓存是进程内状态，重启即清空，不是持久化熔断；东财仍保留在兜底链最后但不再是主源，冷却期内不会被请求。未引入新依赖、未复制开源项目代码、未做全市场高频扫描；缓存 / 限流的持久化、源健康下架与多 key 轮询（调研 9.1）仍是后续项。
 
 ## 10. 本期不做
 

@@ -1,8 +1,14 @@
+from app.collection.calendar import skip_reason
 from app.collection.engine import run_workflow
 from app.core.db import get_connection
 
 
 def main() -> None:
+    reason = skip_reason()
+    if reason:
+        print(f"跳过定时触发：{reason}（不生成运行记录）")
+        return
+
     conn = get_connection()
     rows = conn.execute(
         """SELECT id, name FROM workflow_definitions
