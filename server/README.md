@@ -25,7 +25,7 @@ server/
 │   ├── main.py                   # FastAPI 应用、/api/health 与路由挂载
 │   ├── api/                      # 接口声明集中
 │   │   ├── auth.py               # /api/login、/api/auth/me、/api/logout
-│   │   ├── course.py             # /api/course/step、/api/course/answer
+│   │   ├── course.py             # /api/course/list、/api/course/step、/api/course/answer
 │   │   ├── review.py             # /api/review/outputs 系列
 │   │   ├── collection.py         # /api/collection/workflows、/api/collection/runs 系列
 │   │   ├── assistant.py          # /api/assistant/ask、/api/assistant/traces
@@ -45,7 +45,9 @@ server/
 ├── db/
 │   ├── init_db.py                # accounts / login_sessions
 │   ├── create_account.py         # 内置账号初始化：带盐 scrypt 哈希
-│   ├── init_course_steps.py      # course_steps + 4 行课程内容
+│   ├── init_course_steps.py      # course_steps + 4 行开户课程内容
+│   ├── init_reading_data.py      # course_steps 追加 5 行「看数据与做研究」课程
+│   ├── init_investment_basics.py # course_steps 追加 6 行「投资入门：财报与估值」课程
 │   ├── init_learning_progress.py # learning_progress
 │   ├── init_review_outputs.py    # review_outputs + 按账号/层级索引
 │   ├── init_workflows.py         # workflow_definitions / workflow_runs / workflow_run_steps
@@ -69,6 +71,8 @@ server/
 .venv/bin/python -m db.init_db
 .venv/bin/python -m db.create_account
 .venv/bin/python -m db.init_course_steps
+.venv/bin/python -m db.init_reading_data
+.venv/bin/python -m db.init_investment_basics
 .venv/bin/python -m db.init_learning_progress
 .venv/bin/python -m db.init_review_outputs
 .venv/bin/python -m db.init_workflows
@@ -90,8 +94,9 @@ server/
 | `POST /api/login` | 校验账号与密码；成功返回用户信息并下发 `HttpOnly` cookie；失败统一 401 与固定文案，不提示账号是否存在 |
 | `GET /api/auth/me` | 读 cookie、查会话表（未失效、账号启用）返回用户信息；否则 401 |
 | `POST /api/logout` | 删除服务端会话记录并下发过期 cookie |
-| `GET /api/course/step` | 按账号进度返回当前一步（正文、题干与选项、出处、总步数、完成状态）；无进度时惰性创建 |
-| `POST /api/course/answer` | 比对判断题、返回库里的反馈文案；答对才推进 `current_step_id`，末步置 `completed = 1` |
+| `GET /api/course/list` | 按 `course_steps` 分组返回课程 id 与总步数；课程清单来自库，不是前端硬编码 |
+| `GET /api/course/step` | 可选 `course_id`（默认 `account_opening`，且只接受库里已有的课程，否则 404）；按账号进度返回当前一步（正文、题干与选项、出处、总步数、完成状态）；无进度时按 `(account_id, course_id)` 惰性创建 |
+| `POST /api/course/answer` | 请求体可选 `course_id`（默认同 `GET`，不存在返回 404）；比对判断题、返回库里的反馈文案；答对才推进该课的 `current_step_id`，末步置 `completed = 1` |
 | `GET /api/review/outputs` | 按账号返回五层输出物（层级升序、创建时间倒序），含内容与回看状态 |
 | `POST /api/review/outputs` | 保存一条输出物；层级限 1-5、内容非空，`related_target` 仅第 2 层（自选池）可传 |
 | `POST /api/review/outputs/{output_id}/reviewed` | 标记已回看；`WHERE id = ? AND account_id = ?` 保证按账号隔离，越权返回 404 |
@@ -185,5 +190,7 @@ erDiagram
 - 已实现：采集 agent 第一版（流程定义 / 运行记录 / 节点状态三张表、解释型执行器、provider 抽象与 AkShare 接入、数值实体三留痕字段、失败分类与换源、重试降频、手动与定时触发入口、前端三视图），见 `docs/采集agent设计说明.md` 与 `docs/采集架构调研.md`。
 - 已实现：第 6 步 6-1～6-5（总结产物 `content_summaries`、占位总结节点与缓存 / 失败分类、两张派生索引表、模型服务只定接口边界）；助教问答 M4 的非向量检索链路与问答留痕展示（6-6a～6-6e，含边界拦截、固定拒答模板、出处与免责、按账号隔离的留痕列表）。
 - 已实现：M2 数据与口径（V3）：`GET /api/data/quotes`、数据页切换器 / 历史收盘价曲线 / 三张指标卡与口径展开、数据正常 / 数据缺失 / 采集失败三类状态与「前往采集流程重试」入口、数据页与全局顶部栏更新时间取自采集运行记录；不补估算值、不造缺失日；数据页「唤起助教」联动（F10）经轻量自定义事件把口径类问题预填进对话浮层，不自动发送、不自动写留痕。见 `docs/采集agent设计说明.md` 9.4、9.5 节。
-- 后续：M6 规则层其余留痕与边界拦截、M7 实验通道（默认 `off`、界面无入口）、向量检索与 `content_embeddings` 写入策略。
+- 已实现：课程内容完善（`reading_data` 5 步「看数据与做研究」）：正文与出处只用项目自有文档口径，官方公开投教资料与 GitHub 开源仓库只作事实核对、不入库，`license_checked` 保持 `0`；`GET /api/course/list` 提供课程清单，`course/step` 与 `course/answer` 支持可选 `course_id` 且按 `(account_id, course_id)` 隔离进度，课程页有切换器。来源核实与合规边界见 `docs/课程内容来源调研.md`、`docs/投资策略开源调研.md`。
+- 已实现：投资知识主课 `investment_basics` 6 步（三张报表 / 五类财务分析 / 估值指标口径 / 适用条件与局限 / 风险与分散 / 从数字到方法论），课程页默认显示该课；正文与出处都用自有文档口径 + 通用财务事实的原创表述，`license_checked=0`，`BLOCK_KEYWORDS` 与 V9 词扫描零命中。见 `docs/课程内容来源调研.md` 第 8 节。
+- 后续：M6 规则层其余留痕与边界拦截、M7 实验通道（默认 `off`、界面无入口）、向量检索与 `content_embeddings` 写入策略；其余两门规划课程（`risk_suitability`、`financial_statements`）与实验通道无关，可按同一口径继续补。
 - 未定案议题：cron 配置、交易日日历实体、自费模型服务接入与预算数值、embedding 模型与维度、索引重建，见 `docs/采集架构设想.md`（7 项待决问题）与 `docs/采集agent设计说明.md` 第 9 节。

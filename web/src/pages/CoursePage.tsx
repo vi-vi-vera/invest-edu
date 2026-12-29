@@ -2,6 +2,11 @@ import { useState,useCallback,useEffect } from 'react';
 import { ArrowRight, Check } from 'lucide-react';
 import { apiFetch } from '../api/request';
 
+interface CourseInfo {
+  course_id: string;
+  total: number;
+}
+
 interface StepData {
   course_id: string;
   step_id: number;
@@ -17,30 +22,45 @@ interface AnswerResult {
   feedback: string;
 }
 
+const COURSE_LABELS: Record<string, string> = {
+  account_opening: '开户分步教程',
+  reading_data: '看数据与做研究',
+  investment_basics: '投资入门：财报与估值',
+};
+
 export default function CoursePage() {
   const [step, setStep] = useState<StepData | null>(null);
   const [answer, setAnswer] = useState<AnswerResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
+  const [courses, setCourses] = useState<CourseInfo[]>([]);
+  const [activeCourse, setActiveCourse] = useState('investment_basics');
 
   const loadSteps= useCallback(async () => {
     setLoading(true);
     setError('');
     setAnswer(null);
-    
+    setStep(null);
+
     try{
-      setStep(await apiFetch<StepData>('/course/step'))
+      setStep(await apiFetch<StepData>(`/course/step?course_id=${encodeURIComponent(activeCourse)}`))
     }catch{
       setError('课程内容加载失败，请稍后重试');
     }finally{
       setLoading(false);
     }
-  }, []);
+  }, [activeCourse]);
 
   useEffect(() => {
     loadSteps();
   }, [loadSteps]);
+
+  useEffect(() => {
+    apiFetch<CourseInfo[]>('/course/list')
+      .then(setCourses)
+      .catch(() => setCourses([]));
+  }, []);
 
   const submitAnswer = async (choice: number) => {
     setPending(true);
@@ -49,7 +69,7 @@ export default function CoursePage() {
       setAnswer(
         await apiFetch<AnswerResult>('/course/answer', {
           method: 'POST',
-          body: JSON.stringify({ choice }),
+          body: JSON.stringify({ choice, course_id: activeCourse }),
         })
       );
     } catch (e) {
@@ -65,6 +85,23 @@ export default function CoursePage() {
         <h1 className="section-title">课程 · 一步一屏</h1>
         <p className="body-text mt-3">每屏只讲一条规则，配一道判断与即时反馈，打勾后才进入下一步（8.3）。</p>
       </section>
+
+      {courses.length > 0 && (
+        <label className="flex flex-wrap items-center gap-3 text-[14px] text-ink-main">
+          课程
+          <select
+            value={activeCourse}
+            onChange={(event) => setActiveCourse(event.target.value)}
+            className="field-input w-[220px] cursor-pointer"
+          >
+            {courses.map((course) => (
+              <option key={course.course_id} value={course.course_id}>
+                {COURSE_LABELS[course.course_id] ?? course.course_id}（{course.total} 步）
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
 
       {error && <p className="text-[13px] text-state-error">{error}</p>}
       {loading && !step && <p className="text-[16px] text-ink-sub">正在加载课程…</p>}
