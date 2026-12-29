@@ -210,5 +210,6 @@ erDiagram
 - 已实现：定时触发的交易日判断与失败来源留痕（2026-12-29）：`app/collection/calendar.py` 判周末与可配置休市日，`db/run_scheduled.py` 非交易日直接退出且不生成运行记录；两个 AkShare provider 的失败原因补「来源=<接口名>；代码=<股票代码>」，异常分类与重试策略不变。见 `docs/采集agent设计说明.md` 9.9 节。
 - 已实现：每次采集台账（2026-12-29）：新增第 14 张业务表 `collection_snapshots`，`engine.run_source_node` 写 `daily_quotes` 前比对该行是否已存在、数值或来源是否变化，按 `(run_id, code)` 记本次条数、新增 / 有变化 / 没变、最新交易日、来源与口径；`GET /api/collection/runs/{run_id}/snapshots` 供运行详情的「本次采集」视图展示，旧运行返回空列表。见 `docs/采集agent设计说明.md` 9.10 节。
 - 已实现：多源捞数与限流保护（2026-12-29）：新增 `akshare_tx`（腾讯日线，`stock_zh_a_hist_tx`）作生产流程主源，新浪接受无前缀代码，东财退到兜底链最后；`collection/source_chain.py` 按「主源→备源」自动切换，被限流的源冷却 300 秒不再请求上游，同参数响应缓存 300 秒，多标的串行间隔 1 秒（三项可用 `INVEST_EDU_SOURCE_COOLDOWN` / `INVEST_EDU_SOURCE_CACHE_TTL` / `INVEST_EDU_SOURCE_INTERVAL` 覆盖）；`workflow_run_steps.provider` 记实际使用的源，冷却与缓存只存进程内、不落库。见 `docs/采集agent设计说明.md` 9.11 节。
+- 已实现：数据库整理（2026-12-29，第二次）：删除示意行情 `DEMO-001`、7 条演示问答留痕、4 条测试复盘输出物与 9 条过期会话（共 21 行）；保留生产流程、3 条真实运行记录与节点状态、20 条腾讯真实行情、1 条采集台账、3 条总结产物与 RAG 出处链、课程内容与学习进度。备份在 `server/data/db_cleanup_backup_20261229.json`（被忽略），口径见 `docs/采集agent设计说明.md` 9.12 节。
 - 后续：M6 规则层其余留痕与边界拦截、M7 实验通道（默认 `off`、界面无入口）、向量检索与 `content_embeddings` 写入策略；完整交易日日历实体与动态日期区间、cron 配置仍待定案（当前只做周末 + 可配置休市日的轻量判断）。
 - 未定案议题：cron 配置、交易日日历实体、自费模型服务接入与预算数值、embedding 模型与维度、索引重建，见 `docs/采集架构设想.md`（7 项待决问题）与 `docs/采集agent设计说明.md` 第 9 节。

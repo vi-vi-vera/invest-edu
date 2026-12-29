@@ -223,7 +223,7 @@
 | 删除 | 7 条测试/示意流程定义、14 条运行记录、22 条节点状态、1 条 `status='failed'` 的总结产物（正文「总结未生成」，不参与检索） |
 | 保留并改造 | 原 id 8 定义改为「A股日线采集与总结」：`source`（`provider=akshare`，参数 `symbol` / `period` / `start_date` / `end_date` / `adjust` 写全）+ `summary`，`trigger_type='schedule'`、`enabled=1`，参数口径来自 `app/collection/providers.py` 的 `akshare_fetch` |
 | 必须保留的依赖链 | `content_summaries:1`（RAG 出处）→ `workflow_runs.id=14` → `workflow_definitions.id=8`；`content_chunks` 唯一一条指向该 summary。外键均为 `ON DELETE NO ACTION`，删掉任一条都会破坏检索链路，故这 1 条运行记录与其 2 条节点状态原样保留，不改写历史 |
-| 未动 | `daily_quotes` 唯一那条 `DEMO-001` 数值实体（数据页与助教口径解释依赖它） |
+| 未动（当次） | `daily_quotes` 唯一那条 `DEMO-001` 数值实体（数据页与助教口径解释依赖它）；**2026-12-29 第二次数据库整理时已删除**，见 9.12 节 |
 
 清理前把 6 张相关表全量导出到 `server/data/workflow_cleanup_backup_20261229.json`（被 `.gitignore` 忽略）作为回滚依据；清理后用 `PRAGMA foreign_key_check` 确认无悬挂外键。结果：流程 8→1、运行 15→1、节点状态 24→2、总结产物 2→1、chunks 1、数值实体 1；`/api/collection/workflows` 只返回生产流程，`/collection/runs` 只返回被依赖的成功运行，定时脚本 `run_scheduled.py` 现在只会查到这一条 `schedule` 流程（**未实际执行**，执行会真实调用 AkShare，当前环境常被限流）；`retrieve()` 仍返回 `content_summaries:1` 出处。
 
@@ -300,6 +300,16 @@
 **验收**：`npm run build` 通过（3.65s）、`compileall` 通过、`git diff --check` 无输出；前缀换算五例正确，provider 注册顺序为腾讯 / 新浪 / 东财。**验收全程只请求腾讯与新浪，未调用东方财富**：用临时流程（腾讯主源、`symbols=["000001","600519"]`）真实跑 `run_workflow`，运行 success、节点状态 success 且 `provider=akshare_tx`，两只票各写入 20 条 20261201–20261228 的日线，台账两行 `inserted=20`、`source=akshare:stock_zh_a_hist_tx:tencent`、口径「前复权(qfq), 成交量按手」。用 stub 验证换源链：主源抛 `接口异常/限流` 后自动切备源、候选只剩备源（主源冷却）、第二次同参数命中缓存上游调用计数不变、把备源也置冷却后明确抛出「所有候选数据源都在冷却中」。临时流程、运行记录、节点状态、行情行、台账行与 `sqlite_sequence` 全部还原，stub 与缓存/冷却状态已清理。
 
 **边界**：冷却与缓存是进程内状态，重启即清空，不是持久化熔断；东财仍保留在兜底链最后但不再是主源，冷却期内不会被请求。未引入新依赖、未复制开源项目代码、未做全市场高频扫描；缓存 / 限流的持久化、源健康下架与多 key 轮询（调研 9.1）仍是后续项。
+
+### 9.12 数据库整理：清理示意的测试数据（2026-12-29）
+
+清理前全量核查 14 张业务表并导出备份 `server/data/db_cleanup_backup_20261229.json`（`data/` 被 `.gitignore` 忽略，不进仓库）。
+
+**删除**：`daily_quotes` 的 `DEMO-001 / 20261225` 示意行（1 条）；`qa_traces` 演示问答留痕（7 条，含拒答类演示问题、单字符问题与口径类演示问题等）；`review_outputs` 手工测试输出物（4 条，含乱码与示例内容）；`login_sessions` 已过期会话（9 条，保留 2 条仍有效）。合计删 1 + 7 + 4 + 9 = 21 行。
+
+**保留**：生产流程 `workflow_definitions.id=8`；3 条真实运行记录（14 成功、16 东财限流失败、17 腾讯主源成功）与 6 条节点状态；20 条 `000001` 腾讯真实行情（20261201–20261228）与 `collection_snapshots` 那条台账；`content_summaries` 3 条、`content_chunks:1` 指向 `summary:1` 的 RAG 出处链；24 步课程内容、5 条学习进度、账号。`sqlite_sequence` 不动，不复用历史 id。
+
+**验收**：`PRAGMA foreign_key_check` 为空；接口烟测（临时会话用后即删）：`GET /api/data/quotes` 返回 `codes=['000001']`、20 条曲线数据、`last_run=17/success`、更新时间 `2026-12-29T06:52:32Z`；流程列表仍为生产流程，运行记录 3 条，运行 17 的台账 1 条；`GET /api/review/outputs` 与 `GET /api/assistant/traces` 返回空列表（空态，不补示例值）；课程清单仍 5 门课；烟测未写任何问答留痕，会话数回到 2。
 
 ## 10. 本期不做
 
