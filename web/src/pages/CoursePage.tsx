@@ -26,6 +26,8 @@ const COURSE_LABELS: Record<string, string> = {
   account_opening: '开户分步教程',
   reading_data: '看数据与做研究',
   investment_basics: '投资入门：财报与估值',
+  risk_suitability: '风险测评与适当性',
+  financial_statements: '三表与指标口径',
 };
 
 export default function CoursePage() {

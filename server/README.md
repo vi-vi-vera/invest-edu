@@ -45,9 +45,11 @@ server/
 ├── db/
 │   ├── init_db.py                # accounts / login_sessions
 │   ├── create_account.py         # 内置账号初始化：带盐 scrypt 哈希
-│   ├── init_course_steps.py      # course_steps + 4 行开户课程内容
+│   ├── init_course_steps.py      # course_steps + 5 行按真实顺序的开户课程
 │   ├── init_reading_data.py      # course_steps 追加 5 行「看数据与做研究」课程
 │   ├── init_investment_basics.py # course_steps 追加 6 行「投资入门：财报与估值」课程
+│   ├── init_risk_suitability.py  # course_steps 追加 4 行「风险测评与适当性」课程
+│   ├── init_financial_statements.py # course_steps 追加 4 行「三表与指标口径」课程
 │   ├── init_learning_progress.py # learning_progress
 │   ├── init_review_outputs.py    # review_outputs + 按账号/层级索引
 │   ├── init_workflows.py         # workflow_definitions / workflow_runs / workflow_run_steps
@@ -73,6 +75,8 @@ server/
 .venv/bin/python -m db.init_course_steps
 .venv/bin/python -m db.init_reading_data
 .venv/bin/python -m db.init_investment_basics
+.venv/bin/python -m db.init_risk_suitability
+.venv/bin/python -m db.init_financial_statements
 .venv/bin/python -m db.init_learning_progress
 .venv/bin/python -m db.init_review_outputs
 .venv/bin/python -m db.init_workflows
@@ -192,5 +196,6 @@ erDiagram
 - 已实现：M2 数据与口径（V3）：`GET /api/data/quotes`、数据页切换器 / 历史收盘价曲线 / 三张指标卡与口径展开、数据正常 / 数据缺失 / 采集失败三类状态与「前往采集流程重试」入口、数据页与全局顶部栏更新时间取自采集运行记录；不补估算值、不造缺失日；数据页「唤起助教」联动（F10）经轻量自定义事件把口径类问题预填进对话浮层，不自动发送、不自动写留痕。见 `docs/采集agent设计说明.md` 9.4、9.5 节。
 - 已实现：课程内容完善（`reading_data` 5 步「看数据与做研究」）：正文与出处只用项目自有文档口径，官方公开投教资料与 GitHub 开源仓库只作事实核对、不入库，`license_checked` 保持 `0`；`GET /api/course/list` 提供课程清单，`course/step` 与 `course/answer` 支持可选 `course_id` 且按 `(account_id, course_id)` 隔离进度，课程页有切换器。来源核实与合规边界见 `docs/课程内容来源调研.md`、`docs/投资策略开源调研.md`。
 - 已实现：投资知识主课 `investment_basics` 6 步（三张报表 / 五类财务分析 / 估值指标口径 / 适用条件与局限 / 风险与分散 / 从数字到方法论），课程页默认显示该课；正文与出处都用自有文档口径 + 通用财务事实的原创表述，`license_checked=0`，`BLOCK_KEYWORDS` 与 V9 词扫描零命中。见 `docs/课程内容来源调研.md` 第 8 节。
-- 后续：M6 规则层其余留痕与边界拦截、M7 实验通道（默认 `off`、界面无入口）、向量检索与 `content_embeddings` 写入策略；其余两门规划课程（`risk_suitability`、`financial_statements`）与实验通道无关，可按同一口径继续补。
+- 已实现：规划课程收尾（`risk_suitability` 4 步「风险测评与适当性」、`financial_statements` 4 步「三表与指标口径」），课程页切换清单与中文名映射同步补齐；开户教程的占位内容也已按产品文档 6.2 的真实顺序替换为 5 步（准备材料 / 身份验证 / 绑卡 / 风险测评问卷 / 提交），每步标注「在真实 App 里对应什么」并配独立判断题，顺序与课程内容实体一致（V2）。现共 5 门课 24 步，正文与出处仍全部用自有文档口径，`license_checked=0`，`BLOCK_KEYWORDS` 与 V9 词扫描零命中；课程默认显示 `investment_basics`，后端默认契约不变。见 `docs/课程内容来源调研.md` 第 4、8 节。
+- 后续：M6 规则层其余留痕与边界拦截、M7 实验通道（默认 `off`、界面无入口）、向量检索与 `content_embeddings` 写入策略。
 - 未定案议题：cron 配置、交易日日历实体、自费模型服务接入与预算数值、embedding 模型与维度、索引重建，见 `docs/采集架构设想.md`（7 项待决问题）与 `docs/采集agent设计说明.md` 第 9 节。
